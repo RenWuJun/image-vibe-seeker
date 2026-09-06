@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 import os
+import sqlite3
 from psycopg2 import Error as psycopg2_Error
 
 from config_loader import config
@@ -30,18 +31,18 @@ def get_leaderboard_df(sort_mode, max_score, min_score, exclude_none_score, limi
     try:
         conn = get_read_conn()
         cur = conn.cursor()
-    
+
         base_query = """
             SELECT id, file_name, file_path, score, min_distance, density
             FROM images
             WHERE min_distance IS NOT NULL
             AND embedding IS NOT NULL
-            AND (score IS NULL OR score <= %s) AND (score IS NULL OR score >= %s)
+            AND (score IS NULL OR score <= {p}) AND (score IS NULL OR score >= {p})
             {exclude_none}
             ORDER BY {order}
-            LIMIT %s
+            LIMIT {p}
         """
-        
+
         if sort_mode == "shortest_nearest":
             order = "min_distance ASC, density DESC NULLS LAST"
         elif sort_mode == "longest_nearest":
@@ -50,22 +51,22 @@ def get_leaderboard_df(sort_mode, max_score, min_score, exclude_none_score, limi
             order = "density DESC NULLS LAST, min_distance ASC"
         else:  # lowest_density
             order = "density ASC NULLS FIRST, min_distance ASC"
-        
+
         exclude_none = "AND score IS NOT NULL" if exclude_none_score else ""
-        query = base_query.format(exclude_none=exclude_none, order=order)
-        
+        query = base_query.format(exclude_none=exclude_none, order=order, p=db_manager.p)
+
         # FIXED: Correct parameter order (max_score, min_score, limit)
         cur.execute(query, (max_score, min_score, limit))
         rows = cur.fetchall()
         df = pd.DataFrame(rows, columns=['id', 'file_name', 'file_path', 'score', 'min_distance', 'density'])
         logger.info(f"Leaderboard fetched with sort_mode={sort_mode}, max_score={max_score}, min_score={min_score}: {len(df)} images.")
-    except psycopg2_Error as e:
+    except (psycopg2_Error, sqlite3.Error) as e:
         logger.error(f"Database error fetching leaderboard: {e}")
         st.error(f"Database error: {e}")
         df = pd.DataFrame()
     finally:
         if conn: db_manager.put_conn(conn)
-    
+
     return df
 
 # Streamlit UI
@@ -77,58 +78,71 @@ if 'batch_processing' not in st.session_state:
 if 'batch_deleted_count' not in st.session_state:
     st.session_state['batch_deleted_count'] = 0
 
-# FIXED: Load from CONFIG first, then query_params
-score_range = config.get('score_range', {'above': 10, 'below': 0})
-query_params = st.query_params
-max_score = int(query_params.get("max_score", str(score_range['above'])))  # Config > query > 10
-min_score = int(query_params.get("min_score", str(score_range['below'])))  # Config > query > 0
+# Load from CONFIG first
+brd_filters = config.get('filters', {}).get('batch_recursive_delete', {})
+global_score_range = config.get('filters', {}).get('score_range', {'above': 10, 'below': 0})
+
+default_max_score = global_score_range.get('above', 10)
+default_min_score = global_score_range.get('below', 0)
 
 # Row 1: Filters (Clear labels)
 col1, col2, col3, col4 = st.columns([2, 1, 1, 1])
 with col1:
     sort_mode = st.selectbox(
-        "Sort by:", 
-        ["shortest_nearest", "longest_nearest", "highest_density", "lowest_density"], 
+        "Sort by:",
+        ["shortest_nearest", "longest_nearest", "highest_density", "lowest_density"],
         key="batch_recursive_delete_sort_mode",
+        index=["shortest_nearest", "longest_nearest", "highest_density", "lowest_density"].index(brd_filters.get('sort_mode', 'shortest_nearest')) if brd_filters.get('sort_mode') in ["shortest_nearest", "longest_nearest", "highest_density", "lowest_density"] else 0,
         format_func=lambda x: {
             "shortest_nearest": "Closest to Any Image",
-            "longest_nearest": "Most Isolated", 
+            "longest_nearest": "Most Isolated",
             "highest_density": "Tightest Clusters",
             "lowest_density": "Most Spread Out"
         }[x]
     )
 with col2:
     new_max_score = st.number_input(
-        "Max score to include:", 
-        value=max_score, 
-        min_value=0, 
-        max_value=10, 
+        "Max score to include:",
+        value=default_max_score,
+        min_value=0,
+        max_value=10,
         key="batch_recursive_delete_max_score",
         help="Default from config.json"
     )
 with col3:
     new_min_score = st.number_input(
-        "Min score to include:", 
-        value=min_score, 
-        min_value=0, 
-        max_value=10, 
+        "Min score to include:",
+        value=default_min_score,
+        min_value=0,
+        max_value=10,
         key="batch_recursive_delete_min_score",
         help="Default from config.json"
     )
 with col4:
-    exclude_none_score = st.checkbox("Hide unscored images", key="batch_recursive_delete_exclude_none")
+    exclude_none_score = st.checkbox("Hide unscored images", value=brd_filters.get('exclude_none_score', False), key="batch_recursive_delete_exclude_none")
 
-if new_max_score != score_range.get('above', 10) or new_min_score != score_range.get('below', 0):
-    config.update_section('score_range', {'above': new_max_score, 'below': new_min_score})
-    config.save_config()
-    st.query_params.max_score = str(new_max_score)
-    st.query_params.min_score = str(new_min_score)
-    st.success("Score range saved!")
-    logger.info(f"Score range saved: max_score={new_max_score}, min_score={new_min_score}")
+# Save updated filters back to config if changed
+current_ui_filters = {
+    "sort_mode": sort_mode,
+    "exclude_none_score": exclude_none_score
+}
+
+score_range_changed = (new_max_score != default_max_score or new_min_score != default_min_score)
+clean_brd_filters = {k: v for k, v in brd_filters.items() if k not in ["max_score", "min_score"]}
+other_filters_changed = (current_ui_filters != clean_brd_filters)
+
+if score_range_changed:
+    config.update_section('filters.score_range', {'above': new_max_score, 'below': new_min_score})
+
+if other_filters_changed:
+    config.update_section('filters.batch_recursive_delete', current_ui_filters)
+
+if score_range_changed or other_filters_changed:
+    st.rerun()
 
 # Batch mode selection
 batch_mode = st.selectbox(
-    "Delete Mode:", 
+    "Delete Mode:",
     ["number", "distance"],
     key="batch_recursive_delete_batch_mode_select",
     format_func=lambda x: "Stop After N Deletes" if x == "number" else "Stop at Distance Threshold"
@@ -136,20 +150,20 @@ batch_mode = st.selectbox(
 
 if batch_mode == "number":
     batch_n = st.number_input(
-        "Number of images to delete:", 
-        min_value=1, 
-        value=1, 
+        "Number of images to delete:",
+        min_value=1,
+        value=1,
         key="batch_recursive_delete_batch_n"
     )
     threshold_input = st.empty()
 else:
     batch_n = st.empty()
     threshold_input = st.number_input(
-        "Stop when Nearest Distance >=:", 
-        min_value=0.0001, 
-        format="%.4f", 
-        value=0.0004, 
-        step=0.0001, 
+        "Stop when Nearest Distance >=:",
+        min_value=0.0001,
+        format="%.4f",
+        value=0.0004,
+        step=0.0001,
         key="batch_recursive_delete_batch_threshold"
     )
 
@@ -322,7 +336,7 @@ if st.session_state.get('batch_processing', False):
                 for key in ['batch_remaining', 'batch_mode', 'batch_threshold', 'batch_n', 'batch_deleted_count', 'current_top_min_distance', 'batch_iteration_size']:
                     if key in st.session_state:
                         del st.session_state[key]
-    
+
     st.rerun()
 
 # Instructions
@@ -330,10 +344,10 @@ with st.expander("📖 How Batch Delete Works"):
     st.markdown("""
     **Recursive Top-1 Deletion:**
     1. Delete current #1 image
-    2. Recompute distances for affected images  
+    2. Recompute distances for affected images
     3. Refresh leaderboard
     4. Repeat until stop condition
-    
+
     **Use Cases:**
     - **Number mode**: Clean exactly N outliers
     - **Distance mode**: Remove until collection is "cohesive" (min_distance >= threshold)

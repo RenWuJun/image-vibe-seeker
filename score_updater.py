@@ -11,7 +11,7 @@ from utils.logger import get_logger
 logger = get_logger(__name__)
 
 # Extract values
-ROOT_FOLDER = config.paths.root_folder
+ROOT_FOLDER = config.current.paths.root_folder
 
 @click.command()
 @click.option('--paths', default="", help="Comma-separated list of paths to update (targeted mode).")
@@ -24,9 +24,9 @@ def main(ctx, paths, full, incremental):
         return
 
     logger.info("Starting score update...")
-    
+
     target_paths = [p.strip() for p in paths.split(",") if p.strip()] if paths else None
-    
+
     if target_paths:
         # Targeted mode: Update only provided paths
         logger.info(f"Targeted update for {len(target_paths)} paths.")
@@ -57,8 +57,8 @@ def main(ctx, paths, full, incremental):
             futures = [executor.submit(score_manager.compute_score_for_path, path) for path in local_paths]
             for future in as_completed(futures):
                 try:
-                    path, score = future.result()
-                    path_scores[path] = score
+                    path, score_val = future.result()
+                    path_scores[path] = score_val
                 except Exception as e:
                     logger.error(f"Error computing score for {future}: {e}")
 

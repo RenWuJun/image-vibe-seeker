@@ -35,16 +35,146 @@ PROJECT_ROOT = os.path.dirname(__file__)
 # Extract values from config
 score_options = [None] + sorted(set(rule['score'] for rule in config.scores.rules), reverse=True)
 
+def render_profile_switcher():
+    """Renders the profile (multi-database) switching and creation UI."""
+    st.subheader("📚 Library Profiles")
+
+    profiles = config.get('profiles', {})
+    active_profile = config.get('active_profile', 'default')
+    profile_names = list(profiles.keys())
+
+    col1, col2, col3 = st.columns([2, 1, 1])
+
+    with col1:
+        # Prevent Streamlit errors if active_profile is somehow not in the list
+        idx = profile_names.index(active_profile) if active_profile in profile_names else 0
+        new_active = st.selectbox("Current Profile", options=profile_names, index=idx)
+
+        if new_active != active_profile:
+            config.set_value('active_profile', new_active)
+            if 'IVS_DB_MODE' in os.environ:
+                del os.environ['IVS_DB_MODE']
+            db_manager.reload_config()
+            try:
+                from clip_processor import clip_processor
+                clip_processor.reload_config()
+            except ImportError:
+                pass # Engine not installed yet
+            st.session_state['authenticated'] = False # Force re-login if switching databases
+            st.session_state['demo_mode_active'] = False
+            st.rerun()
+
+    with col2:
+        with st.popover("➕ Create New"):
+            new_db_mode = st.selectbox("Database Type", ["postgres", "sqlite"])
+            new_db_name = st.text_input("DB Name or Path", value="new_db" if new_db_mode == "postgres" else "new_local.db", help="This will also be the name of the profile.")
+
+            if st.button("Create Profile"):
+                new_prof_name = new_db_name.strip()
+                if new_prof_name and new_prof_name not in profiles:
+                    new_profile = {
+                        "database": {
+                            "mode": new_db_mode,
+                            "host": config.current.database.get('host', 'localhost'),
+                            "user": config.current.database.get('user', 'postgres')
+                        },
+                        "paths": {"root_folder": ""},
+                        "clip": config.current.clip._data.copy() if hasattr(config.current.clip, '_data') else {}
+                    }
+                    if new_db_mode == 'postgres':
+                        new_profile["database"]["name"] = new_db_name
+                    else:
+                        new_profile["database"]["path"] = new_db_name
+
+                    profiles[new_prof_name] = new_profile
+                    config.set_value('profiles', profiles)
+                    config.set_value('active_profile', new_prof_name)
+                    st.session_state['authenticated'] = False
+                    st.session_state['demo_mode_active'] = False
+                    st.rerun()
+                else:
+                    st.error("Invalid database name or database already registered.")
+
+    with col3:
+        with st.popover("🔗 Add Existing"):
+            st.write("Scan for existing databases.")
+            if not st.session_state.get('authenticated') and not st.session_state.get('demo_mode_active'):
+                st.warning("Please login to the current database first to scan Postgres.")
+                pg_dbs = []
+            else:
+                db_pass = st.session_state.get('db_pass', '')
+                pg_dbs = db_manager.get_accessible_pg_dbs(db_pass)
+
+            sqlite_dbs = db_manager.get_accessible_sqlite_dbs()
+
+            existing_options = [f"🐘 {db}" for db in pg_dbs] + [f"🗄️ {db}" for db in sqlite_dbs]
+
+            if not existing_options:
+                st.info("No unlinked databases found.")
+            else:
+                selected_db = st.selectbox("Found Databases", existing_options)
+
+                if st.button("Link Database"):
+                    db_name_raw = selected_db.split(" ", 1)[1]
+                    is_pg = selected_db.startswith("🐘")
+
+                    new_prof_name = db_name_raw.strip()
+
+                    new_profile = {
+                        "database": {
+                            "mode": "postgres" if is_pg else "sqlite",
+                            "host": config.current.database.get('host', 'localhost'),
+                            "user": config.current.database.get('user', 'postgres')
+                        },
+                        "paths": {"root_folder": ""},
+                        "clip": config.current.clip._data.copy() if hasattr(config.current.clip, '_data') else {}
+                    }
+                    if is_pg:
+                        new_profile["database"]["name"] = db_name_raw
+                    else:
+                        new_profile["database"]["path"] = db_name_raw
+
+                    profiles[new_prof_name] = new_profile
+                    config.set_value('profiles', profiles)
+                    config.set_value('active_profile', new_prof_name)
+                    st.session_state['authenticated'] = False
+                    st.session_state['demo_mode_active'] = False
+                    st.rerun()
+
 def render_login_gate():
     """Intercepts app execution and shows a login screen if not authenticated."""
+    # Auto-passthrough for SQLite profiles
+    if config.current.database.get('mode') == 'sqlite':
+        os.environ['IVS_DB_MODE'] = 'sqlite'
+        db_manager._db_mode = 'sqlite'
+        db_manager.init_db()
+        st.session_state['demo_mode_active'] = True
+        return True
+
     # Check if already authenticated or connected
     if st.session_state.get('demo_mode_active'):
         db_manager._db_mode = 'sqlite'
         return True
-    
+
     # Only allow passthrough if not in demo mode and postgres is connected
     if db_manager._db_mode != 'sqlite' and hasattr(db_manager, '_pg_pool') and db_manager._pg_pool is not None:
         return True
+
+    target_db = config.current.database.get('name', 'imagevibeseeker')
+    target_user = config.current.database.get('user', 'postgres')
+
+    # --- AUTO-LOGIN FOR SAME POSTGRES USER ---
+    if db_manager._db_mode != 'sqlite' and st.session_state.get('db_pass') and st.session_state.get('db_user') == target_user:
+        import db_manager as db_m
+        db_m.runtime_password = st.session_state['db_pass']
+        db_manager._db_mode = 'postgres'
+        if db_manager.ensure_ready(password=st.session_state['db_pass']):
+            st.session_state['authenticated'] = True
+            return True
+        else:
+            # Password might be invalid now, drop credentials and show form
+            st.session_state.pop('db_pass', None)
+            st.session_state.pop('db_user', None)
 
     st.title("🛡️ Database Login")
 
@@ -56,9 +186,7 @@ def render_login_gate():
         if 'db_check_result' not in st.session_state:
             st.session_state['db_check_result'] = 'unchecked'
 
-        target_db = config.database.name
-        target_user = config.database.user
-        st.info(f"Connecting to: **{config.database.host}** | User: **{target_user}**")
+        st.info(f"Connecting to: **{config.current.database.get('host', 'localhost')}** | User: **{target_user}**")
 
         with st.form("login_form"):
             if st.session_state['db_check_result'] == 'not_found':
@@ -81,7 +209,7 @@ def render_login_gate():
                     db_m.runtime_password = password
                     # Force postgres path for this submit
                     db_manager._db_mode = 'postgres'
-                    
+
                     # Check if DB exists
                     db_exists = db_manager.check_database_exists(password)
 
@@ -93,6 +221,7 @@ def render_login_gate():
                             if db_manager.ensure_ready(password=password):
                                 st.session_state['authenticated'] = True
                                 st.session_state['db_pass'] = password
+                                st.session_state['db_user'] = target_user
                                 st.success("Postgres Connected!")
                                 st.rerun()
                             else:
@@ -105,7 +234,7 @@ def render_login_gate():
             # DO NOT save to config. Use session state and environment.
             import os
             os.environ['IVS_DB_MODE'] = 'sqlite'
-            db_manager._db_mode = 'sqlite' 
+            db_manager._db_mode = 'sqlite'
             db_manager.init_db()
             st.session_state['demo_mode_active'] = True
             st.session_state['authenticated'] = True
@@ -123,51 +252,74 @@ def delete_image_and_get_affected_ids(image_id, file_path):
         conn = db_manager.get_conn()
         cur = conn.cursor()
 
-        cur.execute("SELECT file_path FROM images WHERE id = %s", (image_id,))
+        cur.execute(f"SELECT file_path FROM images WHERE id = {db_manager.p}", (image_id,))
         path_row = cur.fetchone()
-        
+
         if path_row is None:
             logger.error(f"❌ Image ID {image_id} not found in database for deletion.")
             st.error(f"❌ Image ID {image_id} not found in database")
             return []
-        
+
         delete_path = path_row[0]
         logger.info(f"Deleting {image_id}, path: {delete_path}")
-        
-        cur.execute("""
-            WITH deleted_image_id_cte AS (
-                SELECT %s AS id, %s AS file_path
-            ),
-            first_hop AS (
-                SELECT i.id
-                FROM images i, deleted_image_id_cte d
-                WHERE i.id != d.id
-                  AND d.file_path = ANY(ARRAY[i.nearest_path_1, i.nearest_path_2, i.nearest_path_3, i.nearest_path_4, i.nearest_path_5,
-                                            i.nearest_path_6, i.nearest_path_7, i.nearest_path_8, i.nearest_path_9, i.nearest_path_10])
-            ),
-            second_hop_paths AS (
-                SELECT UNNEST(ARRAY[i.nearest_path_1, i.nearest_path_2, i.nearest_path_3, i.nearest_path_4, i.nearest_path_5,
-                                    i.nearest_path_6, i.nearest_path_7, i.nearest_path_8, i.nearest_path_9, i.nearest_path_10]) AS neighbor_path
-                FROM images i
-                WHERE i.id IN (SELECT id FROM first_hop)
-            ),
-            second_hop_ids AS (
-                SELECT i.id
-                FROM images i, second_hop_paths shp
-                WHERE i.file_path = shp.neighbor_path AND shp.neighbor_path IS NOT NULL
+
+        if db_manager._db_mode == 'sqlite':
+            # Expand neighbor columns with UNION instead of PostgreSQL arrays.
+            neighbor_columns = [f"nearest_path_{i}" for i in range(1, 11)]
+            neighbor_match = ', '.join(neighbor_columns)
+            second_hop = ' UNION '.join(
+                f"SELECT {column} AS file_path FROM first_hop"
+                for column in neighbor_columns
             )
-            SELECT DISTINCT id FROM first_hop
-            UNION
-            SELECT DISTINCT id FROM second_hop_ids;
-        """, (image_id, delete_path))
-        
+            cur.execute(f"""
+                WITH first_hop AS (
+                    SELECT * FROM images
+                    WHERE id != ? AND ? IN ({neighbor_match})
+                ), second_hop_paths AS (
+                    {second_hop}
+                )
+                SELECT id FROM first_hop
+                UNION
+                SELECT id FROM images
+                WHERE id != ? AND file_path IN (
+                    SELECT file_path FROM second_hop_paths WHERE file_path IS NOT NULL
+                )
+            """, (image_id, delete_path, image_id))
+        else:
+            cur.execute("""
+                WITH deleted_image_id_cte AS (
+                    SELECT %s AS id, %s AS file_path
+                ),
+                first_hop AS (
+                    SELECT i.id
+                    FROM images i, deleted_image_id_cte d
+                    WHERE i.id != d.id
+                      AND d.file_path = ANY(ARRAY[i.nearest_path_1, i.nearest_path_2, i.nearest_path_3, i.nearest_path_4, i.nearest_path_5,
+                                                i.nearest_path_6, i.nearest_path_7, i.nearest_path_8, i.nearest_path_9, i.nearest_path_10])
+                ),
+                second_hop_paths AS (
+                    SELECT UNNEST(ARRAY[i.nearest_path_1, i.nearest_path_2, i.nearest_path_3, i.nearest_path_4, i.nearest_path_5,
+                                        i.nearest_path_6, i.nearest_path_7, i.nearest_path_8, i.nearest_path_9, i.nearest_path_10]) AS neighbor_path
+                    FROM images i
+                    WHERE i.id IN (SELECT id FROM first_hop)
+                ),
+                second_hop_ids AS (
+                    SELECT i.id
+                    FROM images i, second_hop_paths shp
+                    WHERE i.file_path = shp.neighbor_path AND shp.neighbor_path IS NOT NULL
+                )
+                SELECT DISTINCT id FROM first_hop
+                UNION
+                SELECT DISTINCT id FROM second_hop_ids;
+            """, (image_id, delete_path))
+
         affected_ids = [row[0] for row in cur.fetchall()]
         logger.info(f"Total unique affected IDs for recomputation (combined query): {len(affected_ids)}")
 
-        cur.execute("DELETE FROM images WHERE id = %s", (image_id,))
+        cur.execute(f"DELETE FROM images WHERE id = {db_manager.p}", (image_id,))
         conn.commit()
         logger.info(f"Image ID {image_id} deleted from database.")
-        
+
         md_path = os.path.splitext(delete_path)[0] + '.md'
         try:
             send2trash(delete_path)
@@ -177,9 +329,9 @@ def delete_image_and_get_affected_ids(image_id, file_path):
         except Exception as e:
             logger.warning(f"⚠️ Trash error for {delete_path}: {e}")
             st.warning(f"⚠️ Trash error for {os.path.basename(delete_path)}: {e}")
-        
+
         return affected_ids
-        
+
     except Exception as e:
         logger.error(f"❌ Delete error for image ID {image_id}: {e}")
         st.error(f"❌ Delete error: {e}")
@@ -212,19 +364,19 @@ def render_image_card(row, show_detail=True, show_delete=True, is_main=False, id
     # Main image gets more space (2:1), list items get less (1:2)
     col_ratio = [2, 1] if is_main else [1, 2]
     col1, col2 = st.columns(col_ratio)
-    
+
     with col1:
         if os.path.exists(row['file_path']):
             # Use container width for dynamic sizing
             st.image(row['file_path'], caption=row['file_name'], use_container_width=True)
         else:
             st.warning(f"File missing: {row['file_name']}")
-            
+
     with col2:
         st.write(f"**File:** {row['file_name']}")
         original_score = row['score'] if pd.notna(row['score']) else None
         key = f"score_{row['id']}" if idx is None else f"score_{row['id']}_{idx}"
-        
+
         new_score = st.selectbox(
             "**Score:**",
             options=score_options,
@@ -234,13 +386,13 @@ def render_image_card(row, show_detail=True, show_delete=True, is_main=False, id
         if new_score != original_score:
             tag_manager.update_score(row['id'], new_score, row['file_path'], original_score, streamlit=True)
             st.rerun()
-            
+
         min_distance_display = f"{row['min_distance']:.4f}" if pd.notna(row['min_distance']) else "N/A"
         density_display = f"{row['density']:.4f}" if pd.notna(row['density']) else "N/A"
         st.write(f"**Nearest Distance:** {min_distance_display}")
         st.write(f"**Density:** {density_display}")
         st.write(f"**Path:** {row['file_path']}")
-        
+
         col_detail, col_open, col_delete = st.columns(3)
         if show_detail:
             with col_detail:

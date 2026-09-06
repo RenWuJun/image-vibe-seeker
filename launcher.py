@@ -98,7 +98,7 @@ def get_pip_args(pip_exe):
         loc = locale.getdefaultlocale()[0]
         is_zh_locale = loc and "zh" in loc.lower()
         is_china_tz = time.timezone == -28800 or time.altzone == -28800
-        
+
         if is_zh_locale and is_china_tz:
             is_china = True
     except: pass
@@ -143,7 +143,7 @@ def setup():
 
         # Load config to check device preference
         from config_loader import config
-        requested_device = config.clip.get('device', 'cpu')
+        requested_device = config.current.clip.get('device', 'cpu')
 
         if system == "Windows" and (gpu_brand == "amd" or requested_device == "dml"):
             print("--- Installing DirectML Backend... ---")

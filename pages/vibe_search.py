@@ -55,13 +55,13 @@ def get_search_results(embedding, sort_mode, max_score, min_score, exclude_none_
 
         cur.execute(query, params)
         rows = cur.fetchall()
-        
+
         # In SQLite, rows are Row objects. In Postgres, they are tuples.
         if db_manager._db_mode == 'sqlite':
             df = pd.DataFrame([dict(r) for r in rows])
         else:
             df = pd.DataFrame(rows, columns=['id', 'file_name', 'file_path', 'score', 'min_distance', 'density', 'dist'])
-        
+
         logger.info(f"Vibe search results for {sort_mode} query: {len(df)} images found.")
     except Exception as e:
         logger.error(f"Database error fetching vibe search results: {e}")
@@ -72,6 +72,13 @@ def get_search_results(embedding, sort_mode, max_score, min_score, exclude_none_
 
     return df
 
+# Load from CONFIG first
+vs_filters = config.get('filters', {}).get('vibe_search', {})
+global_score_range = config.get('filters', {}).get('score_range', {'above': 10, 'below': 0})
+
+default_max_score = global_score_range.get('above', 10)
+default_min_score = global_score_range.get('below', 0)
+
 # Streamlit UI
 st.title("🖼️ Vibe Image Search")
 
@@ -79,6 +86,7 @@ st.title("🖼️ Vibe Image Search")
 search_mode = st.radio(
     "Search by:",
     ["Text Description", "Uploaded Image", "Both"],
+    index=["Text Description", "Uploaded Image", "Both"].index(vs_filters.get('search_mode', 'Text Description')),
     key="vibe_search_mode"
 )
 
@@ -103,19 +111,43 @@ with col_image:
 
 # Sidebar Filters
 st.sidebar.header("Search Settings")
-sort_mode = st.sidebar.selectbox("Sort by:", ["most similar", "most dissimilar"], key="vibe_sort_mode")
-limit = st.sidebar.slider("Results Limit:", 10, 100, 20)
+sort_mode = st.sidebar.selectbox(
+    "Sort by:",
+    ["most similar", "most dissimilar"],
+    index=["most similar", "most dissimilar"].index(vs_filters.get('sort_mode', 'most similar')),
+    key="vibe_sort_mode"
+)
+limit = st.sidebar.slider(
+    "Results Limit:",
+    10, 100,
+    value=vs_filters.get('limit', 20)
+)
 
 st.sidebar.header("Score Filters")
-score_range_cfg = config.get('score_range', {'above': 10, 'below': 0})
-max_score = st.sidebar.number_input("Max score:", 0, 10, score_range_cfg['above'])
-min_score = st.sidebar.number_input("Min score:", 0, 10, score_range_cfg['below'])
-exclude_none_score = st.sidebar.checkbox("Hide unscored images", value=False)
+max_score = st.sidebar.number_input("Max score:", 0, 10, default_max_score)
+min_score = st.sidebar.number_input("Min score:", 0, 10, default_min_score)
+exclude_none_score = st.sidebar.checkbox("Hide unscored images", value=vs_filters.get('exclude_none_score', False))
 
-if st.sidebar.button("💾 Save Filters as Default"):
-    config.update_section('score_range', {'above': max_score, 'below': min_score})
-    config.save_config()
-    st.sidebar.success("Default filters updated!")
+# Save updated filters back to config if changed
+current_ui_filters = {
+    "search_mode": search_mode,
+    "sort_mode": sort_mode,
+    "limit": limit,
+    "exclude_none_score": exclude_none_score
+}
+
+score_range_changed = (max_score != default_max_score or min_score != default_min_score)
+clean_vs_filters = {k: v for k, v in vs_filters.items() if k not in ["max_score", "min_score"]}
+other_filters_changed = (current_ui_filters != clean_vs_filters)
+
+if score_range_changed:
+    config.update_section('filters.score_range', {'above': max_score, 'below': min_score})
+
+if other_filters_changed:
+    config.update_section('filters.vibe_search', current_ui_filters)
+
+if score_range_changed or other_filters_changed:
+    st.rerun()
 
 if st.sidebar.button("🗑️ Unload Model (WIP)"):
     clip_processor.unload_model()

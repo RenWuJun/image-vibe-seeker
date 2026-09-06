@@ -1,5 +1,6 @@
 import os
 import sys
+import subprocess
 from multiprocessing import Process, Queue
 from send2trash import send2trash  # For trashing files
 import click
@@ -14,7 +15,7 @@ from utils.logger import get_logger
 logger = get_logger(__name__)
 
 # Extract values
-BATCH_SIZE = config.clip.batch_size
+BATCH_SIZE = config.current.clip.batch_size
 
 # Function to get a new DB connection
 def get_conn():
@@ -25,23 +26,28 @@ def embed_new(to_embed, queue):
     if not to_embed:
         queue.put([])
         return
-    
+
     conn = None
     try:
         conn = db_manager.get_conn()
         cur = conn.cursor()
         new_ids = []
-        
+
         # Prepare batches
         batches = [to_embed[i:i + BATCH_SIZE] for i in range(0, len(to_embed), BATCH_SIZE)]
-        
+
         for batch_paths in tqdm(batches, desc="Embedding New Images", unit="batch", file=sys.stdout):
                         embeddings, processed_paths = clip_processor.get_batch_embeddings(batch_paths)
-                        
+
+                        # Detect and log failed paths in this batch
+                        failed_paths = set(batch_paths) - set(processed_paths)
+                        for fp in failed_paths:
+                            logger.warning(f"❌ Skipped/Failed to embed (corrupted, missing, or unsupported format): {fp}")
+
                         for path, embedding in zip(processed_paths, embeddings):
                             try:
                                 file_name = os.path.basename(path)
-                                
+
                                 if db_manager._db_mode == 'sqlite':
                                     # SQLite path: Convert embedding to bytes/blob
                                     import numpy as np
@@ -67,7 +73,7 @@ def embed_new(to_embed, queue):
                                             density = NULL
                                         RETURNING id
                                     """, (file_name, path, embedding_str))
-                                
+
                                 new_id = cur.fetchone()[0]
                                 new_ids.append(new_id)
                                 # Don't log per-image to reduce noise
@@ -84,10 +90,10 @@ def delete_missing(to_delete, queue):
     if not to_delete:
         queue.put([])
         return
-    
+
     conn = None
     all_affected_ids = set()
-    
+
     try:
         conn = db_manager.get_conn()
         cur = conn.cursor()
@@ -106,8 +112,8 @@ def delete_missing(to_delete, queue):
                 if db_manager._db_mode == 'sqlite':
                     # Simplified SQLite path for neighbor detection
                     cur.execute("""
-                        SELECT id FROM images 
-                        WHERE nearest_path_1 = ? OR nearest_path_2 = ? OR nearest_path_3 = ? 
+                        SELECT id FROM images
+                        WHERE nearest_path_1 = ? OR nearest_path_2 = ? OR nearest_path_3 = ?
                            OR nearest_path_4 = ? OR nearest_path_5 = ?
                     """, (delete_path, delete_path, delete_path, delete_path, delete_path))
                 else:
@@ -125,7 +131,7 @@ def delete_missing(to_delete, queue):
                         ),
                                         second_hop_paths AS (
                                             SELECT UNNEST(ARRAY[i.nearest_path_1, i.nearest_path_2, i.nearest_path_3, i.nearest_path_4, i.nearest_path_5,
-                                                                i.nearest_path_6, i.nearest_path_7, i.nearest_path_8, i.nearest_path_9, i.nearest_path_10]) AS neighbor_path       
+                                                                i.nearest_path_6, i.nearest_path_7, i.nearest_path_8, i.nearest_path_9, i.nearest_path_10]) AS neighbor_path
                                             FROM images i
                                             WHERE i.id IN (SELECT id FROM first_hop)
                                         ),
@@ -152,7 +158,7 @@ def delete_missing(to_delete, queue):
 
             except Exception as e:
                 logger.error(f"Error processing deletion for {delete_path}: {e}")
-        
+
         # STEP 4: Commit all deletions at once
         conn.commit()
 
@@ -163,7 +169,7 @@ def delete_missing(to_delete, queue):
         # STEP 5: Flag all unique affected images
         if all_affected_ids:
             try:
-                conn = conn or db_manager.get_conn() 
+                conn = conn or db_manager.get_conn()
                 cur = conn.cursor()
                 param_char = '?' if db_manager._db_mode == 'sqlite' else '%s'
                 placeholders = ','.join([param_char] * len(all_affected_ids))
@@ -174,7 +180,7 @@ def delete_missing(to_delete, queue):
             except Exception as e:
                 logger.error(f"Error flagging affected images: {e}")
                 if conn: conn.rollback()
-        
+
         if conn: db_manager.put_conn(conn)
 
     logger.info(f"Deletion complete: {len(to_delete)} images processed, {len(all_affected_ids)} unique affected IDs flagged.")
@@ -184,7 +190,7 @@ def delete_missing(to_delete, queue):
 @click.command(context_settings=dict(help_option_names=['-h', '--help']))
 def main():
     """Sync the database with the file system."""
-    
+
     # --- AUTO-INSTALL CHECK ---
     try:
         from clip_processor import clip_processor
@@ -194,18 +200,18 @@ def main():
         # Use sys.executable to ensure we use the same venv
         python_exe = sys.executable
         launcher_path = os.path.join(os.getcwd(), "launcher.py")
-        
+
         # Run launcher with --install-engine and --no-launch
         install_cmd = f'"{python_exe}" "{launcher_path}" --install-engine --no-launch'
         subprocess.run(install_cmd, shell=True)
-        
+
         logger.info("✅ Installation check complete. Resuming sync...")
         # After install, we need to refresh the imports in this process
         # This is tricky in Python, so the simplest way is to tell the user to wait or re-run,
         # but actually, if it's a new terminal, it will work for the NEXT run.
         # BETTER: Just run the sync logic as a subprocess after install or tell user to restart.
         # Actually, if we just installed torch, the current process can't easily "see" it.
-        
+
     logger.info("🚀 Starting database sync...")
 
     # Step 0: Ensure schema is correct for current model (handles migrations)
@@ -215,7 +221,11 @@ def main():
         return
 
     # Step 1: Collect local image paths (parallel walk)
-    local_paths = file_scanner.collect_local_image_paths()
+    try:
+        local_paths = file_scanner.collect_local_image_paths()
+    except (ValueError, FileNotFoundError) as e:
+        logger.error(f"Sync aborted: {e}")
+        return
 
     logger.info(f"📁 Collected {len(local_paths)} local image paths.")
 
@@ -227,21 +237,38 @@ def main():
     cur.close()
     conn.close()
 
-    db_paths = set(os.path.normpath(row[0]) for row in db_data)
-    # paths that are in DB but have NULL vectors
-    paths_needing_reembed = set(os.path.normpath(row[0]) for row in db_data if row[1])
+    # Create mappings from normalized (lowercase) paths to original paths to handle Windows case-insensitivity
+    db_path_map = {os.path.normcase(os.path.normpath(row[0])): os.path.normpath(row[0]) for row in db_data}
+    local_path_map = {os.path.normcase(os.path.normpath(p)): os.path.normpath(p) for p in local_paths}
 
-    logger.info(f"💾 Found {len(db_paths)} paths in DB.")
+    db_paths_norm = set(db_path_map.keys())
+    local_paths_norm = set(local_path_map.keys())
 
-    # Normalize local paths too just in case
-    local_paths = set(os.path.normpath(p) for p in local_paths)
+    # Paths needing re-embed (model switch)
+    paths_needing_reembed_norm = set(os.path.normcase(os.path.normpath(row[0])) for row in db_data if row[1])
 
-    to_embed = list((local_paths - db_paths) | paths_needing_reembed)
-    to_delete = list(db_paths - local_paths)
+    logger.info(f"💾 Found {len(db_paths_norm)} paths in DB.")
 
-    if paths_needing_reembed:
-        logger.info(f"🔄 Images needing re-embedding (model switch): {len(paths_needing_reembed)}")
-    logger.info(f"➕ New images to embed: {len(to_embed) - len(paths_needing_reembed)}")
+    # Calculate differences in normalized space to prevent case-sensitivity ping-pong loops
+    to_embed_norm = (local_paths_norm - db_paths_norm) | paths_needing_reembed_norm
+    to_delete_norm = db_paths_norm - local_paths_norm
+
+    # Map back to original casing for actual processing
+    to_embed = [local_path_map[p] if p in local_path_map else db_path_map[p] for p in to_embed_norm]
+    to_delete = [db_path_map[p] for p in to_delete_norm]
+
+    if paths_needing_reembed_norm:
+        logger.info(f"🔄 Images needing re-embedding (model switch): {len(paths_needing_reembed_norm)}")
+    logger.info(f"➕ New images to embed: {len(to_embed) - len(paths_needing_reembed_norm)}")
+
+    if to_embed:
+        logger.info("🔍 Files queued for embedding:")
+        for idx, p in enumerate(to_embed):
+            if idx < 10:
+                logger.info(f"  - {p}")
+            else:
+                logger.info(f"  ... and {len(to_embed) - 10} more files.")
+                break
 
     # Step 3: Parallel tasks - Embed + Delete
     queue1 = Queue()

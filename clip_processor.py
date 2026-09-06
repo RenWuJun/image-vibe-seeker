@@ -2,7 +2,7 @@ import numpy as np
 import gc
 import os
 from PIL import Image
-from config_loader import config
+from config_loader import config, sys_config
 from utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -15,9 +15,9 @@ def _apply_china_mirrors():
         loc = locale.getdefaultlocale()[0]
         is_zh_locale = loc and "zh" in loc.lower()
         is_china_tz = time.timezone == -28800 or time.altzone == -28800
-        
+
         should_use_mirror = (is_zh_locale and is_china_tz) or os.environ.get("IVS_CHINA_MIRROR") == "1"
-        
+
         if should_use_mirror:
             if "HF_ENDPOINT" not in os.environ:
                 os.environ["HF_ENDPOINT"] = "https://hf-mirror.com"
@@ -31,12 +31,12 @@ class CLIPProcessor:
         self.model = None
         self.preprocess = None
         self.tokenizer = None
-        self.device = config.clip.get('device', 'cpu')
+        self.device = config.current.clip.get('device', 'cpu')
         self.torch_device = None
 
-        current_label = config.clip.get('current_model_label')
-        available = config.clip.get('available_models', {})
-        
+        current_label = config.current.clip.get('current_model_label')
+        available = sys_config.get('available_models', {})
+
         if current_label in available:
             model_info = available[current_label]
             self.model_name = model_info['model']
@@ -46,8 +46,30 @@ class CLIPProcessor:
             self.pretrained = "webli"
 
         project_root = os.path.dirname(os.path.abspath(__file__))
-        self.models_base_dir = os.path.join(project_root, config.clip.get('cache_dir', 'models'))
+        self.models_base_dir = os.path.join(project_root, config.current.clip.get('cache_dir', 'models'))
         os.makedirs(self.models_base_dir, exist_ok=True)
+
+    def reload_config(self):
+        """Forces the processor to drop the current model and reload settings from config."""
+        self.unload_model()
+        self.device = config.current.clip.get('device', 'cpu')
+
+        current_label = config.current.clip.get('current_model_label')
+        available = sys_config.get('available_models', {})
+
+        if current_label in available:
+            model_info = available[current_label]
+            self.model_name = model_info['model']
+            self.pretrained = model_info['pretrained']
+        else:
+            self.model_name = "ViT-SO400M-16-SigLIP2-384"
+            self.pretrained = "webli"
+
+        project_root = os.path.dirname(os.path.abspath(__file__))
+        self.models_base_dir = os.path.join(project_root, config.current.clip.get('cache_dir', 'models'))
+        os.makedirs(self.models_base_dir, exist_ok=True)
+
+        logger.info(f"CLIPProcessor config reloaded. Target model: {self.model_name}")
 
     def _initialize_device(self):
         if self.torch_device is not None:
@@ -57,14 +79,76 @@ class CLIPProcessor:
         except ImportError:
             raise RuntimeError("Hardware Engine (PyTorch) is not installed.")
 
-        if self.device == 'dml':
+        # --- AUTOMATIC CROSS-PLATFORM DEVICE ADAPTATION ---
+        import platform
+        system = platform.system()
+
+        device_to_use = self.device
+
+        if device_to_use == 'dml' and system != "Windows":
+            # DirectML is Windows-only. Let's adapt it.
+            if system == "Darwin":
+                if torch.backends.mps.is_available():
+                    logger.info("🔄 DirectML selected on macOS. Automatically adapting to 'mps' (Metal).")
+                    device_to_use = 'mps'
+                else:
+                    device_to_use = 'cpu'
+            elif system == "Linux":
+                if torch.cuda.is_available():
+                    logger.info("🔄 DirectML selected on Linux. Automatically adapting to 'cuda' (ROCm/CUDA).")
+                    device_to_use = 'cuda'
+                else:
+                    device_to_use = 'cpu'
+
+        elif device_to_use == 'mps' and system != "Darwin":
+            # MPS is macOS-only. Let's adapt it.
+            if system == "Windows":
+                # Try DirectML first, then CUDA, then CPU
+                try:
+                    import torch_directml
+                    logger.info("🔄 MPS selected on Windows. Automatically adapting to 'dml' (DirectML).")
+                    device_to_use = 'dml'
+                except ImportError:
+                    if torch.cuda.is_available():
+                        device_to_use = 'cuda'
+                    else:
+                        device_to_use = 'cpu'
+            elif system == "Linux":
+                if torch.cuda.is_available():
+                    logger.info("🔄 MPS selected on Linux. Automatically adapting to 'cuda' (ROCm/CUDA).")
+                    device_to_use = 'cuda'
+                else:
+                    device_to_use = 'cpu'
+
+        elif device_to_use == 'cuda' and not torch.cuda.is_available():
+            # CUDA requested but not available.
+            if system == "Darwin" and torch.backends.mps.is_available():
+                logger.info("🔄 CUDA selected but unavailable on macOS. Automatically adapting to 'mps' (Metal).")
+                device_to_use = 'mps'
+            elif system == "Windows":
+                try:
+                    import torch_directml
+                    logger.info("🔄 CUDA selected but unavailable on Windows. Automatically adapting to 'dml' (DirectML).")
+                    device_to_use = 'dml'
+                except ImportError:
+                    device_to_use = 'cpu'
+
+        # --- INITIALIZE THE ADAPTED DEVICE ---
+        if device_to_use == 'dml':
             try:
                 import torch_directml
                 self.torch_device = torch_directml.device()
+                logger.info("🔌 Hardware Engine initialized on DirectML GPU.")
             except ImportError:
+                logger.warning("⚠️ DirectML requested but torch-directml is not installed. Falling back to CPU.")
                 self.torch_device = torch.device('cpu')
         else:
-            self.torch_device = torch.device(self.device)
+            try:
+                self.torch_device = torch.device(device_to_use)
+                logger.info(f"🔌 Hardware Engine initialized on device: '{device_to_use}'.")
+            except Exception as e:
+                logger.error(f"❌ Failed to initialize device '{device_to_use}': {e}. Falling back to 'cpu'.")
+                self.torch_device = torch.device('cpu')
 
     def _get_smart_pretrained_path(self):
         """
@@ -75,32 +159,32 @@ class CLIPProcessor:
         folder_name = f"models--{self.model_name.replace('/', '--')}"
         if "siglip" in self.model_name.lower():
             folder_name = f"models--timm--{self.model_name}"
-            
+
         # 2. Check for standard weight filenames in the root of that folder
         possible_files = ["open_clip_model.safetensors", "open_clip_pytorch_model.bin", "pytorch_model.bin"]
         model_folder = os.path.join(self.models_base_dir, folder_name)
-        
+
         if os.path.exists(model_folder):
             for f in possible_files:
                 candidate = os.path.join(model_folder, f)
                 if os.path.exists(candidate):
                     logger.info(f"✨ Found portable weights at: {candidate}")
                     return candidate
-        
+
         # 3. Fallback to the standard pretrained tag (triggers download)
         return self.pretrained
 
     def get_embedding_dimension(self):
-        current_label = config.clip.get('current_model_label')
-        available = config.clip.get('available_models', {})
+        current_label = config.current.clip.get('current_model_label')
+        available = sys_config.get('available_models', {})
         if current_label in available and 'dimension' in available[current_label]:
             return available[current_label]['dimension']
-        
+
         self._load_model()
         import torch
         probe_image = Image.new('RGB', (100, 100))
         probe_tensor = self.preprocess(probe_image).unsqueeze(0).to(device=self.torch_device, dtype=torch.float32)
-        
+
         with torch.no_grad():
             output = self.model.encode_image(probe_tensor)
             actual_dim = output.shape[1]
@@ -115,7 +199,7 @@ class CLIPProcessor:
             # Determine the path (Tag or Local File)
             load_source = self._get_smart_pretrained_path()
             logger.info(f"Loading CLIP model: {self.model_name} from {load_source} on {self.device}")
-            
+
             try:
                 if self.device == 'dml':
                     try:
@@ -131,11 +215,11 @@ class CLIPProcessor:
                     pretrained=load_source,
                     cache_dir=self.models_base_dir
                 )
-                
+
                 self.model = model.to(device=self.torch_device, dtype=torch.float32 if self.device == 'dml' else None)
                 self.model.eval()
                 self.preprocess = preprocess
-                
+
                 # SIGLIP SPECIAL CASE
                 if "siglip" in self.model_name.lower():
                     logger.info("SigLIP model detected. Using transformers.SiglipTokenizer directly.")
@@ -164,35 +248,35 @@ class CLIPProcessor:
         """Forcefully unload model from VRAM and RAM."""
         logger.info("Unloading CLIP model and clearing VRAM...")
         import torch
-        
+
         # 1. Clear references
         if self.model is not None:
             del self.model
             self.model = None
-        
+
         if self.preprocess is not None:
             del self.preprocess
             self.preprocess = None
-            
+
         if self.tokenizer is not None:
             del self.tokenizer
             self.tokenizer = None
-        
+
         # 2. Clear Device Reference (DirectML specific attempt)
         if self.torch_device is not None:
             del self.torch_device
             self.torch_device = None
-        
+
         # 3. Backend specific clearing
         if self.device == 'cuda' and torch.cuda.is_available():
             torch.cuda.empty_cache()
         elif self.device == 'mps' and torch.backends.mps.is_available():
             torch.mps.empty_cache()
-        
+
         # 4. Explicit Garbage Collection (Aggressive)
         for _ in range(5):
             gc.collect()
-        
+
         logger.info("CLIP model references cleared.")
 
     def get_image_embedding(self, image_path):
@@ -245,10 +329,10 @@ class CLIPProcessor:
                     text_input = inputs['input_ids']
                 else:
                     text_input = self.tokenizer([text_query]).to(device=self.torch_device)
-                
+
                 text_features = self.model.encode_text(text_input)
                 text_features /= text_features.norm(dim=-1, keepdim=True)
-            
+
             return text_features[0].cpu().float().numpy().tolist()
         except Exception as e:
             logger.error(f"Text embedding error: {e}")
@@ -272,11 +356,11 @@ class CLIPProcessor:
             valid_paths = [p for t, p in zip(preprocessed_list, image_paths) if t is not None]
             if not valid_tensors: return [], []
             preprocessed = torch.stack(valid_tensors).to(device=self.torch_device, dtype=torch.float32)
-            
+
             from torch.nn.attention import sdpa_kernel, SDPBackend
             with torch.no_grad(), sdpa_kernel(SDPBackend.MATH):
                 batch_embeddings = self.model.encode_image(preprocessed).cpu().float().numpy()
-            
+
             results = []
             for emb in batch_embeddings:
                 flat = emb.flatten()

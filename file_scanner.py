@@ -7,7 +7,13 @@ logger = get_logger(__name__)
 
 class FileScanner:
     def __init__(self):
-        self.root_folder = config.paths['root_folder']
+        # We no longer cache the path here to ensure it's always fresh per profile
+        pass
+
+    @property
+    def root_folder(self):
+        """Dynamically fetch the root folder for the current profile."""
+        return config.current.paths.get('root_folder', '')
 
     def _walk_subdir(self, subdir):
         paths = set()
@@ -19,11 +25,21 @@ class FileScanner:
         return paths
 
     def collect_local_image_paths(self):
-        local_paths = set()
-        top_dirs = [os.path.join(self.root_folder, d) for d in os.listdir(self.root_folder) if os.path.isdir(os.path.join(self.root_folder, d))]
-        top_dirs.append(self.root_folder) # Include the root folder itself
+        root = self.root_folder
 
-        logger.info(f"Scanning root folder: {self.root_folder}")
+        if not root or not root.strip():
+            logger.error("Root folder is empty or not configured. Aborting scan.")
+            raise ValueError("Root folder is not configured.")
+
+        if not os.path.exists(root):
+            logger.error(f"Root folder does not exist on disk: {root}")
+            raise FileNotFoundError(f"Root folder does not exist: {root}")
+
+        local_paths = set()
+        top_dirs = [os.path.join(root, d) for d in os.listdir(root) if os.path.isdir(os.path.join(root, d))]
+        top_dirs.append(root) # Include the root folder itself
+
+        logger.info(f"Scanning root folder: {root}")
         with ThreadPoolExecutor(max_workers=8) as executor:
             future_to_dir = {executor.submit(self._walk_subdir, dir): dir for dir in top_dirs}
             for future in as_completed(future_to_dir):
@@ -41,7 +57,8 @@ file_scanner = FileScanner()
 # Example usage (for testing/demonstration)
 if __name__ == "__main__":
     logger.info("Testing FileScanner...")
-    paths = file_scanner.collect_local_image_paths()
-    logger.info(f"Found {len(paths)} image paths.")
-    # for p in list(paths)[:5]:
-    #     logger.info(p)
+    try:
+        paths = file_scanner.collect_local_image_paths()
+        logger.info(f"Found {len(paths)} image paths.")
+    except Exception as e:
+        logger.error(f"Scan failed: {e}")

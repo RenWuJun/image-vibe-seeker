@@ -13,7 +13,7 @@ render_login_gate()
 
 logger = get_logger(__name__)
 
-def get_leaderboard_df(sort_mode, max_score, min_score, exclude_none_score, limit=20):
+def get_leaderboard_df(sort_mode, max_score, min_score, exclude_none_score, max_distance=2.0, min_distance=0.0, limit=20):
     conn = None
     try:
         conn = db_manager.get_conn()
@@ -46,19 +46,20 @@ def get_leaderboard_df(sort_mode, max_score, min_score, exclude_none_score, limi
             WHERE min_distance IS NOT NULL
             AND embedding IS NOT NULL
             AND (score IS NULL OR score <= {p}) AND (score IS NULL OR score >= {p})
+            AND min_distance <= {p} AND min_distance >= {p}
             {exclude_none}
             ORDER BY {order}
             LIMIT {p}
         """
 
-        cur.execute(query, (max_score, min_score, limit))
+        cur.execute(query, (max_score, min_score, max_distance, min_distance, limit))
         rows = cur.fetchall()
-        
+
         if db_manager._db_mode == 'sqlite':
             df = pd.DataFrame([dict(r) for r in rows])
         else:
             df = pd.DataFrame(rows, columns=['id', 'file_name', 'file_path', 'score', 'min_distance', 'density'])
-        
+
         logger.info(f"Leaderboard fetched: {len(df)} images.")
     except Exception as e:
         logger.error(f"Database error fetching leaderboard: {e}")
@@ -73,10 +74,11 @@ def get_leaderboard_df(sort_mode, max_score, min_score, exclude_none_score, limi
 st.title("🏆 Image Leaderboard (Top 20)")
 
 # Load from CONFIG first
-score_range = config.get('score_range', {'above': 10, 'below': 0})
-query_params = st.query_params
-max_score = int(query_params.get("max_score", score_range['above']))
-min_score = int(query_params.get("min_score", score_range['below']))
+il_filters = config.get('filters', {}).get('image_leaderboard', {})
+global_score_range = config.get('filters', {}).get('score_range', {'above': 10, 'below': 0})
+
+default_max_score = global_score_range.get('above', 10)
+default_min_score = global_score_range.get('below', 0)
 
 # Row 1: Filters
 col1, col2, col3, col4 = st.columns([2, 1, 1, 1])
@@ -85,6 +87,7 @@ with col1:
         "Sort by:",
         ["shortest_nearest", "longest_nearest", "highest_density", "lowest_density"],
         key="image_leaderboard_sort_mode",
+        index=["shortest_nearest", "longest_nearest", "highest_density", "lowest_density"].index(il_filters.get('sort_mode', 'shortest_nearest')),
         format_func=lambda x: {
             "shortest_nearest": "Closest to Any Image",
             "longest_nearest": "Most Isolated",
@@ -95,7 +98,7 @@ with col1:
 with col2:
     new_max_score = st.number_input(
         "Max score:",
-        value=max_score,
+        value=default_max_score,
         min_value=0,
         max_value=10,
         key="image_leaderboard_max_score"
@@ -103,24 +106,61 @@ with col2:
 with col3:
     new_min_score = st.number_input(
         "Min score:",
-        value=min_score,
+        value=default_min_score,
         min_value=0,
         max_value=10,
         key="image_leaderboard_min_score"
     )
 with col4:
-    exclude_none_score = st.checkbox("Hide unscored", key="image_leaderboard_exclude_none")
+    exclude_none_score = st.checkbox("Hide unscored", value=il_filters.get('exclude_none_score', False), key="image_leaderboard_exclude_none")
 
-if new_max_score != score_range.get('above', 10) or new_min_score != score_range.get('below', 0):
-    config.update_section('score_range', {'above': new_max_score, 'below': new_min_score})
-    st.query_params.max_score=str(new_max_score)
-    st.query_params.min_score=str(new_min_score)
-    st.success("Default score range updated!")
+# Row 2: Distance Filters
+col_d1, col_d2 = st.columns(2)
+with col_d1:
+    filter_max_distance = st.number_input(
+        "Max Distance:",
+        value=il_filters.get('max_distance', 2.0),
+        min_value=0.0,
+        max_value=2.0,
+        step=0.01,
+        format="%.4f",
+        key="image_leaderboard_max_distance"
+    )
+with col_d2:
+    filter_min_distance = st.number_input(
+        "Min Distance:",
+        value=il_filters.get('min_distance', 0.0),
+        min_value=0.0,
+        max_value=2.0,
+        step=0.01,
+        format="%.4f",
+        key="image_leaderboard_min_distance"
+    )
+
+# Save updated filters back to config if changed
+current_ui_filters = {
+    "sort_mode": sort_mode,
+    "exclude_none_score": exclude_none_score,
+    "max_distance": filter_max_distance,
+    "min_distance": filter_min_distance
+}
+
+score_range_changed = (new_max_score != default_max_score or new_min_score != default_min_score)
+clean_il_filters = {k: v for k, v in il_filters.items() if k not in ["max_score", "min_score"]}
+other_filters_changed = (current_ui_filters != clean_il_filters)
+
+if score_range_changed:
+    config.update_section('filters.score_range', {'above': new_max_score, 'below': new_min_score})
+
+if other_filters_changed:
+    config.update_section('filters.image_leaderboard', current_ui_filters)
+
+if score_range_changed or other_filters_changed:
     st.rerun()
 
 # Get and display leaderboard
 with st.spinner("Fetching leaderboard data..."):
-    df = get_leaderboard_df(sort_mode, new_max_score, new_min_score, exclude_none_score)
+    df = get_leaderboard_df(sort_mode, new_max_score, new_min_score, exclude_none_score, filter_max_distance, filter_min_distance)
 
 if df.empty:
     st.warning("No images match current filters.")

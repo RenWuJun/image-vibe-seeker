@@ -1,46 +1,4 @@
 {
-  "version": "v0.6.0",
-  "database": {
-    "host": "localhost",
-    "name": "imagevibeseeker",
-    "user": "postgres"
-  },
-  "paths": {
-    "root_folder": "C:your\\folder\\path"
-  },
-  "clip": {
-    "current_model_label": "Absolute Ceiling (SigLIP2-Giant)",
-    "device": "dml",
-    "batch_size": 4,
-    "cache_dir": "models",
-    "available_models": {
-      "Multilingual & High-Res (SigLIP2-SO400M)": {
-        "model": "ViT-SO400M-16-SigLIP2-384",
-        "pretrained": "webli",
-        "dimension": 1152
-      },
-      "Efficiency Standard (MobileCLIP2-S0)": {
-        "model": "MobileCLIP2-S0",
-        "pretrained": "dfndr2b",
-        "dimension": 512
-      },
-      "Performance Standard (MobileCLIP2-L-14)": {
-        "model": "MobileCLIP2-L-14",
-        "pretrained": "dfndr2b",
-        "dimension": 768
-      },
-      "Intelligence Standard (ViT-L-14-DFN)": {
-        "model": "ViT-L-14",
-        "pretrained": "dfn2b",
-        "dimension": 768
-      },
-      "Absolute Ceiling (SigLIP2-Giant)": {
-        "model": "ViT-gopt-16-SigLIP2-384",
-        "pretrained": "webli",
-        "dimension": 1536
-      }
-    }
-  },
   "scores": {
     "rules": [
       {
@@ -68,6 +26,10 @@
         "score": 5
       },
       {
+        "keyword": "archive",
+        "score": 4
+      },
+      {
         "keyword": "bin",
         "score": 3
       },
@@ -77,8 +39,100 @@
       }
     ]
   },
-  "score_range": {
-    "above": 0,
-    "below": 10
-  }
+  "filters": {
+    "score_range": {
+      "above": 2,
+      "below": 2
+    },
+    "image_turntable": {
+      "sort_mode": "shortest_nearest",
+      "exclude_none_score": false,
+      "max_distance": 2.0,
+      "min_distance": 0.0,
+      "max_predicted_score": 10.0,
+      "min_predicted_score": 0.0,
+      "exclude_none_predicted": false,
+      "path_filter": "/folder/of/the/selected/images/"
+    },
+    "path_finder": {
+      "grid_size": "4x4",
+      "unscored_only": false,
+      "filter_by_date": false,
+      "search_query": "",
+      "min_score": 2,
+      "max_score": 2,
+      "modified_before_date": "2026-08-12"
+    },
+    "image_leaderboard": {
+      "sort_mode": "shortest_nearest",
+      "exclude_none_score": false,
+      "max_distance": 2.0,
+      "min_distance": 0.0
+    },
+    "vibe_search": {
+      "search_mode": "Uploaded Image",
+      "sort_mode": "most similar",
+      "limit": 20,
+      "exclude_none_score": false
+    },
+    "basic_search": {
+      "search_query": "",
+      "exclude_none_score": false
+    },
+    "batch_recursive_delete": {
+      "exclude_none_score": false,
+      "sort_mode": "shortest_nearest"
+    }
+  },
+  "profiles": {
+    "stablediffusion": {
+      "database": {
+        "host": "localhost",
+        "name": "image_vault",
+        "user": "postgres"
+      },
+      "paths": {
+        "root_folder": "/path/of/image_vault"
+      },
+      "clip": {
+        "current_model_label": "Absolute Ceiling (SigLIP2-Giant)",
+        "device": "dml",
+        "batch_size": 1,
+        "cache_dir": "models"
+      },
+      "analytics": {
+        "bin_size": 0.001,
+        "graph_types": {
+          "distribution": "Bar",
+          "correlation": "Bar",
+          "uniqueness": "Bar"
+        }
+      }
+    },
+    "imagevibeseeker": {
+      "database": {
+        "mode": "postgres",
+        "host": "localhost",
+        "user": "postgres",
+        "name": "imagevibeseeker"
+      },
+      "paths": {
+        "root_folder": "/path/of/imagevibeseeker"
+      },
+      "clip": {
+        "current_model_label": "Absolute Ceiling (SigLIP2-Giant)",
+        "device": "dml",
+        "batch_size": 1,
+        "cache_dir": "models"
+      },
+      "analytics": {
+        "bin_size": 0.001,
+        "graph_types": {
+          "uniqueness": "Bar",
+          "distribution": "Bar"
+        }
+      }
+    }
+  },
+  "active_profile": "imagevibeseeker"
 }

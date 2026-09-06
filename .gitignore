@@ -7,7 +7,12 @@ python_local/
 models/
 *.lock
 process.lock
-ivs_local.db
+*.db
+*.sqlite
+*.sqlite3
+*.db-*
+*.sqlite-*
+*.sqlite3-*
 
 # Logs & Temp
 logs/

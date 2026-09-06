@@ -4,6 +4,7 @@ import argparse
 import os
 import time
 from multiprocessing import Pool
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from tqdm import tqdm
 import psycopg2.extras
 import click
@@ -16,7 +17,7 @@ from utils.logger import get_logger
 logger = get_logger(__name__)
 
 # Extract values from config
-BATCH_SIZE = config.clip.batch_size # Re-using batch size from clip config
+BATCH_SIZE = config.current.clip.batch_size # Re-using batch size from clip config
 
 def create_hnsw_index():
     """Create HNSW index for 100x faster k-NN (run ONCE)"""
@@ -28,7 +29,7 @@ def create_hnsw_index():
     cur = conn.cursor()
     try:
         cur.execute("""
-            CREATE INDEX IF NOT EXISTS images_embedding_hnsw 
+            CREATE INDEX IF NOT EXISTS images_embedding_hnsw
             ON images USING hnsw (embedding vector_cosine_ops)
             WITH (m = 16, ef_construction = 64);
         """
@@ -42,24 +43,38 @@ def create_hnsw_index():
         db_manager.put_conn(conn)
 
 def compute_for_ids(id_list, batch_size=1000):
-    """OPTIMIZED: Batch processing + progress for 100k+"""
+    """OPTIMIZED: Multi-threaded batch processing + progress for 100k+"""
     if not id_list:
         logger.info("No IDs provided.")
         return
-    
-    logger.info(f"Processing {len(id_list)} IDs in batches of {batch_size} (sequentially for debugging)...")
-    
+
+    # Calculate optimal workers based on CPU core count
+    cpu_count = os.cpu_count() or 1
+    if cpu_count == 1:
+        max_workers = 1
+    elif cpu_count == 2:
+        max_workers = 1
+    else:
+        max_workers = cpu_count - 2
+
+    logger.info(f"Processing {len(id_list)} IDs in batches of {batch_size} using {max_workers} threads...")
+
     # Smart chunking
     batches = [id_list[i:i + batch_size] for i in range(0, len(id_list), batch_size)]
-    
+
     total_updated = 0
     with tqdm(total=len(batches), desc="Batches") as pbar:
-        for batch in batches:
-            batch_result = distance_calculator.compute_batch(batch)
-            updated_in_batch = sum(1 for r in batch_result if r is not None)
-            total_updated += updated_in_batch
-            pbar.update(1)
-    
+        with ThreadPoolExecutor(max_workers=max_workers) as executor:
+            futures = {executor.submit(distance_calculator.compute_batch, batch): batch for batch in batches}
+            for future in as_completed(futures):
+                try:
+                    batch_result = future.result()
+                    updated_in_batch = sum(1 for r in batch_result if r is not None)
+                    total_updated += updated_in_batch
+                except Exception as e:
+                    logger.error(f"Error computing batch: {e}")
+                pbar.update(1)
+
     logger.info(f"Recompute COMPLETE! Updated {total_updated}/{len(id_list)} IDs")
     return total_updated
 
@@ -91,10 +106,10 @@ def all():
     id_list = [row[0] for row in cur.fetchall()]
     cur.close()
     conn.close()
-    
+
     logger.info(f"Found {len(id_list)} images to recompute...")
     compute_for_ids(id_list, batch_size=1000)
-    
+
     # Reset all flags
     conn = db_manager.get_conn()
     cur = conn.cursor()

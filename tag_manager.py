@@ -19,8 +19,38 @@ class TagManager:
             return None
         return next((rule['keyword'].strip().lstrip(' -').strip() for rule in self.score_rules if rule['score'] == score), None)
 
+    def read_sidecar(self, path):
+        """Read sidecar content with robust encoding detection and newline normalization."""
+        encodings = [
+            'utf-8-sig', 'utf-8', 'gb18030', 'cp1252',
+            'utf-16', 'utf-16-le', 'utf-16-be', 'big5', 'latin-1'
+        ]
+
+        for enc in encodings:
+            try:
+                # Use newline='' to detect original line endings
+                with open(path, 'r', encoding=enc, newline='') as f:
+                    raw_content = f.read()
+                    # Check for presence of Carriage Return
+                    was_crlf = '\r' in raw_content
+                    # Normalize to LF for internal processing
+                    content = raw_content.replace('\r\n', '\n').replace('\r', '\n')
+
+                    if enc not in ['utf-8', 'utf-8-sig']:
+                        logger.info(f"Detected {enc} encoding for {path}.")
+                    if was_crlf:
+                        logger.info(f"Detected Windows line endings in {path}. Will convert to Unix (LF).")
+
+                    return content, enc, was_crlf
+            except (UnicodeDecodeError, LookupError):
+                continue
+
+        logger.warning(f"Could not reliably detect encoding for {path}. Falling back to 'ignore' mode.")
+        with open(path, 'r', encoding='utf-8', errors='ignore') as f:
+            return f.read().replace('\r\n', '\n'), 'unknown', False
+
     def update_score(self, image_id, new_score, file_path, original_score, streamlit=False):
-        """Update score in DB and corresponding MD file tags."""
+        """Update score in DB and corresponding MD file tags, enforcing UTF-8 and Unix (LF) newlines."""
         st = None
         if streamlit:
             try:
@@ -34,23 +64,46 @@ class TagManager:
             conn = db_manager.get_conn()
             cur = conn.cursor()
             p = db_manager.p
-            cur.execute(f"UPDATE images SET score = {p} WHERE id = {p}", (new_score, image_id))
+            cur.execute(f"UPDATE images SET score = {p}, predicted_score = NULL, avg_dist2scored = NULL WHERE id = {p}", (new_score, image_id))
+
+            md_path = os.path.splitext(file_path)[0] + '.md'
+            sidecar_mtime = None
+            if os.path.exists(md_path):
+                content, original_encoding, was_crlf = self.read_sidecar(md_path)
+                new_content = self.update_md_frontmatter(content, original_score, new_score)
+
+                # Update if:
+                # 1. Tags changed (new_content != content)
+                # 2. Encoding was not standard UTF-8
+                # 3. Line endings were CRLF
+                should_save = (new_content != content or
+                               original_encoding not in ['utf-8', 'utf-8-sig'] or
+                               was_crlf)
+
+                if should_save:
+                    # Explicitly use newline='\n' to enforce Unix line endings on all platforms
+                    with open(md_path, 'w', encoding='utf-8', newline='\n') as f:
+                        f.write(new_content)
+
+                    if streamlit:
+                        msg = "✅ Updated score"
+                        if original_encoding not in ['utf-8', 'utf-8-sig'] or was_crlf:
+                            msg += " (Standardized Encoding/Newlines)"
+                        st.success(f"{msg} for {os.path.basename(file_path)}")
+
+                try:
+                    sidecar_mtime = int(os.path.getmtime(md_path))
+                except Exception:
+                    pass
+            elif streamlit:
+                st.warning(f"⚠️ No .md file found for {os.path.basename(file_path)} (DB updated)")
+
+            if sidecar_mtime is not None:
+                cur.execute(f"UPDATE images SET sidecar_mtime = {p} WHERE id = {p}", (sidecar_mtime, image_id))
+
             conn.commit()
             cur.close()
             logger.info(f"DB score updated to {new_score} for image ID {image_id}.")
-
-            md_path = os.path.splitext(file_path)[0] + '.md'
-            if os.path.exists(md_path):
-                with open(md_path, 'r', encoding='utf-8') as f:
-                    content = f.read()
-                new_content = self.update_md_frontmatter(content, original_score, new_score)
-                if new_content != content:
-                    with open(md_path, 'w', encoding='utf-8') as f:
-                        f.write(new_content)
-                    if streamlit:
-                        st.success(f"✅ Updated score to {new_score} for {os.path.basename(file_path)}")
-            elif streamlit:
-                st.warning(f"⚠️ No .md file found for {os.path.basename(file_path)} (DB updated)")
 
         except (psycopg2.Error, sqlite3.Error) as e:
             success = False

@@ -36,7 +36,7 @@ def start_task(command_list, env_vars=None):
 
     # Launch process
     full_cmd = [sys.executable] + command_list
-    
+
     with open(LOG_FILE, "a", encoding="utf-8") as f_out:
         process = subprocess.Popen(
             full_cmd,
@@ -49,7 +49,7 @@ def start_task(command_list, env_vars=None):
     # Write Lock File
     with open(LOCK_FILE, "w") as f:
         f.write(str(process.pid))
-    
+
     return True, f"Started with PID {process.pid}"
 
 def get_current_task_status():
@@ -78,3 +78,73 @@ def read_log_tail(n=20):
             return "".join(lines[-n:])
     except Exception as e:
         return f"Error reading log: {e}"
+
+def launch_terminal_task(script_path, args="", db_pass="", db_mode="sqlite", china_mirror="0"):
+    """
+    Launches a python script in a new visible terminal window (Cross-platform).
+    Auto-adapts for Windows, macOS (Darwin), and Linux.
+    Returns (success, message).
+    """
+    python_path = sys.executable
+    if os.path.isabs(script_path):
+        script_path = os.path.normpath(script_path)
+    else:
+        script_path = os.path.normpath(os.path.join(os.getcwd(), script_path))
+
+    system = sys.platform
+
+    # Base command that sets environment variables and runs the script
+    if system == "win32":
+        # Windows cmd.exe style env setting
+        # Remove spaces around && to prevent trailing spaces in env vars
+        cmd = f'set IVS_DB_PASS={db_pass}&& set IVS_DB_MODE={db_mode}&& set IVS_CHINA_MIRROR={china_mirror}&& "{python_path}" "{script_path}" {args}'
+        try:
+            os.system(f'start cmd /k "{cmd}"')
+            return True, f"Launched {os.path.basename(script_path)} in a new cmd window."
+        except Exception as e:
+            return False, f"Failed to launch on Windows: {e}"
+
+    elif system == "darwin":
+        # macOS Terminal.app style
+        cmd = f'export IVS_DB_PASS={db_pass} IVS_DB_MODE={db_mode} IVS_CHINA_MIRROR={china_mirror} && "{python_path}" "{script_path}" {args}'
+        # Escape double quotes for AppleScript
+        escaped_cmd = cmd.replace('"', '\\"')
+        applescript = f'tell application "Terminal" to do script "{escaped_cmd}"'
+        try:
+            # Run osascript and bring Terminal to front
+            os.system(f"osascript -e '{applescript}' -e 'tell application \"Terminal\" to activate'")
+            return True, f"Launched {os.path.basename(script_path)} in a new macOS Terminal window."
+        except Exception as e:
+            return False, f"Failed to launch on macOS: {e}"
+
+    else:
+        # Linux / Unix terminal emulators
+        cmd = f'export IVS_DB_PASS={db_pass} IVS_DB_MODE={db_mode} IVS_CHINA_MIRROR={china_mirror} && "{python_path}" "{script_path}" {args}'
+
+        # List of terminal emulators to try
+        terminals = [
+            "x-terminal-emulator",
+            "gnome-terminal",
+            "konsole",
+            "xfce4-terminal",
+            "mate-terminal",
+            "kitty",
+            "alacritty",
+            "xterm"
+        ]
+
+        launched = False
+        for term in terminals:
+            if os.system(f"which {term} > /dev/null 2>&1") == 0:
+                try:
+                    if term == "gnome-terminal":
+                        os.system(f'{term} -- bash -c "{cmd}; exec bash" &')
+                    else:
+                        os.system(f'{term} -e bash -c "{cmd}; exec bash" &')
+                    launched = True
+                    return True, f"Launched {os.path.basename(script_path)} in {term}."
+                except Exception:
+                    continue
+
+        if not launched:
+            return False, "No compatible terminal emulator found. Please install gnome-terminal, konsole, xterm, or xfce4-terminal."
