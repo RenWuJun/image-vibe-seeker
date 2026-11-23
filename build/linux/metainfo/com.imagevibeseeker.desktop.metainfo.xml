@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+<component type="desktop-application">
+  <id>com.imagevibeseeker.desktop</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0</project_license>
+  <name>Image Vibe Seeker</name>
+  <summary>Browse, score and search image libraries by text or image</summary>
+  <summary xml:lang="zh_CN">通过文字或图像浏览、评分和搜索图像库</summary>
+  <summary xml:lang="es">Explora, puntúa y busca imágenes mediante texto o imágenes</summary>
+  <summary xml:lang="ja">テキストや画像で画像ライブラリを閲覧・評価・検索</summary>
+  <summary xml:lang="fr">Parcourez, notez et recherchez des images par texte ou image</summary>
+  <summary xml:lang="de">Bildbibliotheken durchsuchen, bewerten und per Text oder Bild finden</summary>
+  <summary xml:lang="ru">Просмотр, оценка и поиск изображений по тексту или картинке</summary>
+  <summary xml:lang="ko">텍스트나 이미지로 이미지 라이브러리 탐색, 평가 및 검색</summary>
+  <developer id="io.github.RenWuJun"><name>Wujun Ren</name></developer>
+  <description>
+    <p>Image Vibe Seeker helps you explore image collections using semantic text and image search. Browse images at their original aspect ratios, compare similar images, explore paths through a collection and rank images using scores and visual statistics.</p>
+    <p>Manage multiple libraries with a local SQLite database or a PostgreSQL server with pgvector. Images stay in their library folders. Embedding models run locally after setup, with separate controls for models and inference backends.</p>
+    <p>The desktop interface supports English, Simplified Chinese, Spanish, Japanese, French, German, Russian and Korean.</p>
+    <p>Python 3.11–3.14 is required for embedding backend setup. An internet connection is needed to download model weights and runtimes. Supported hardware depends on the selected backend and its installed drivers.</p>
+  </description>
+  <launchable type="desktop-id">image-vibe-seeker.desktop</launchable>
+  <icon type="stock">image-vibe-seeker</icon>
+  <pkgname>image-vibe-seeker-desktop</pkgname>
+  <categories><category>Graphics</category><category>Photography</category><category>Viewer</category></categories>
+  <keywords>
+    <keyword>images</keyword><keyword>photos</keyword><keyword>library</keyword>
+    <keyword>semantic search</keyword><keyword>embeddings</keyword><keyword>scoring</keyword>
+  </keywords>
+  <url type="homepage">https://github.com/RenWuJun/ImageVibeSeeker</url>
+  <url type="help">https://github.com/RenWuJun/ImageVibeSeeker/blob/main/README.md</url>
+  <url type="bugtracker">https://github.com/RenWuJun/ImageVibeSeeker/issues</url>
+  <url type="vcs-browser">https://github.com/RenWuJun/ImageVibeSeeker</url>
+  <provides><binary>image-vibe-seeker</binary></provides>
+  <languages>
+    <lang>en</lang><lang>zh_CN</lang><lang>es</lang><lang>ja</lang>
+    <lang>fr</lang><lang>de</lang><lang>ru</lang><lang>ko</lang>
+  </languages>
+  <releases>
+    <release version="0.8.0" date="2026-11-23" type="development">
+      <description>
+        <p>The new UI framework update introduces a cross-platform Electron desktop interface.</p>
+        <ul>
+          <li>Guided library setup and local embedding model and backend management.</li>
+          <li>Multiple libraries, semantic text and image search, visual browsing and scoring.</li>
+          <li>Eight interface languages, light and dark appearance, tabs and task notifications.</li>
+          <li>Parallel distance and density calculations with SQLite and PostgreSQL.</li>
+          <li>Session-password prompts for PostgreSQL libraries and five-decimal chart bin sizes.</li>
+        </ul>
+      </description>
+    </release>
+  </releases>
+</component>

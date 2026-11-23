@@ -1,0 +1,132 @@
+.image-viewer-host {
+  position: relative;
+  min-width: 0;
+}
+.image-expand {
+  position: absolute;
+  z-index: 2;
+  top: 8px;
+  right: 8px;
+  width: 15px;
+  height: 15px;
+  min-width: 0;
+  padding: 0 !important;
+  margin: 0 !important;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 2px;
+  background: #000b;
+  color: #fff;
+  opacity: 0;
+  pointer-events: none;
+}
+.image-expand svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+}
+.image-viewer-host:hover > .image-expand,
+.image-viewer-host:focus-within > .image-expand,
+.workflow-card:hover .image-expand,
+.workflow-card:focus-within .image-expand {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: none) {
+  .image-expand {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+.image-viewer {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: #000;
+  color: #fff;
+  overflow: hidden;
+  color-scheme: dark;
+  -webkit-app-region: no-drag;
+}
+.image-viewer::backdrop {
+  background: #000;
+}
+.image-viewer-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.image-viewer-stage.dragging {
+  cursor: grabbing;
+}
+.image-viewer-stage img {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  max-width: none;
+  max-height: none;
+  pointer-events: none;
+}
+.image-viewer-status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+}
+.image-viewer-controls {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 4px;
+  background: #000b;
+}
+.image-viewer-controls button {
+  color: #fff;
+  background: #202020;
+  border-color: #666;
+}
+.image-viewer-controls output {
+  min-width: 4em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.leaderboard-list .workflow-preview-frame {
+  min-width: 0;
+}
+.reference-image-frame {
+  width: fit-content;
+  max-width: 100%;
+}
+.home-image-overlays {
+  position: absolute;
+  inset: 0 0 auto;
+  aspect-ratio: 1;
+  padding: 4px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+  pointer-events: none;
+}
+.home-library-block:hover .home-image-overlays .image-expand,
+.home-library-block:focus-within .home-image-overlays .image-expand {
+  opacity: 1;
+  pointer-events: auto;
+}

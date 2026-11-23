@@ -1,31 +1,49 @@
-# Environments
-venv/
-python_local/
-.env
-
-# Models & Data
-models/
-*.lock
-process.lock
-*.db
-*.sqlite
-*.sqlite3
-*.db-*
-*.sqlite-*
-*.sqlite3-*
-
-# Logs & Temp
-logs/
+# Dependencies, packages and generated validation output
+node_modules/
+dist/
+results/
+coverage/
 *.log
-temp_requirements.txt
-**/__pycache__/
-**/*.pyc
 
-# Internal / Agent Specific
-GEMINI.md
-WIKI.md
-settings.json
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
 
-# OS Specific
+# Local secrets and signing credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local application data and downloaded model weights
+/desktop/
+/models/
+/runtimes/
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+*.safetensors
+*.pt
+*.pth
+*.onnx
+*.gguf
+*.ckpt
+
+# OS metadata
 .DS_Store
+._*
 Thumbs.db
+Desktop.ini

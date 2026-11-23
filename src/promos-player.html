@@ -1,0 +1,47 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self'; script-src 'none'; object-src 'none'; base-uri 'none'"
+    />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="promos.css" />
+    <link rel="stylesheet" href="image-viewer.css" />
+  </head>
+  <body class="promo-film-body">
+    <div class="promo-film" inert>
+      <div id="promo-surface" class="promo-surface">
+        <div class="promo-setup-position">
+          <div id="promo-setup-motion"><div id="promo-setup"></div></div>
+        </div>
+        <div id="promo-task" class="promo-task"></div>
+        <div id="workflows" class="promo-workflows">
+          <div id="promo-libraries" class="promo-libraries"></div>
+          <section id="promo-turntable" class="promo-turntable">
+            <div class="promo-grid-window">
+              <div id="promo-grid" class="workflow-grid"></div>
+            </div>
+          </section>
+        </div>
+        <svg class="promo-pointer" viewBox="0 0 32 40" aria-hidden="true">
+          <path
+            d="M3 2v29l8-7 7 13 6-3-7-13h13Z"
+            fill="var(--text)"
+            stroke="var(--bg)"
+            stroke-width="1.5"
+          />
+        </svg>
+        <div class="promo-pulse"></div>
+      </div>
+      <div id="promo-end" class="promo-end">
+        <span id="promo-brand"></span>
+        <div class="promo-release">
+          <small>v0.8.0</small><span id="promo-release"></span>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

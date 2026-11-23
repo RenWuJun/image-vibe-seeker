@@ -1,0 +1,340 @@
+/* Player shell; product controls in the film use the application style.css unchanged. */
+.setup-promo-player {
+  width: min(1100px, 94vw);
+  max-width: 94vw;
+  max-height: 92vh;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+}
+.setup-promo-player::backdrop {
+  background: #0009;
+}
+.setup-promo-player .promos-page {
+  padding: 0;
+}
+.setup-promo-player .promos-player {
+  border: 0;
+}
+.setup-promo-player .promos-player:not(:fullscreen) iframe {
+  height: min(62vh, 600px);
+  aspect-ratio: auto;
+}
+.promos-page {
+  padding-top: 4px;
+}
+.promos-title {
+  margin: 0 0 16px;
+  font-size: 16px;
+  font-weight: 500;
+}
+.promos-player {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.promos-player iframe {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16/9;
+  border: 0;
+  background: var(--bg);
+  pointer-events: none;
+}
+.promos-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-top: 1px solid var(--line);
+}
+.promos-controls input[type="range"] {
+  flex: 1;
+  min-width: 40px;
+  accent-color: var(--accent);
+}
+.promos-loop {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  cursor: pointer;
+}
+.promos-controls output {
+  flex: none;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.promos-controls button {
+  flex: none;
+}
+.promos-player:fullscreen {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+}
+.promos-player:fullscreen:not(.fullscreen-controls-visible),
+.promos-player:fullscreen:not(.fullscreen-controls-visible) * {
+  cursor: none !important;
+}
+.promos-player:fullscreen .promos-controls {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  background: var(--bg);
+}
+.promos-player:fullscreen:not(.fullscreen-controls-visible) .promos-controls {
+  display: none;
+}
+.promos-player:fullscreen iframe {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  aspect-ratio: auto;
+}
+.promo-film-body {
+  overflow: hidden;
+}
+.promo-film {
+  position: absolute;
+  width: 1000px;
+  height: 562.5px;
+  transform-origin: top left;
+  background: var(--bg);
+  overflow: hidden;
+  perspective: 1200px;
+}
+.promo-surface {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform-origin: center;
+}
+/* Only scene placement and motion live here. Controls retain product styling. */
+.promo-task {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 418.6px; /* Original 182px sidebar footer at the scene's 2.3x zoom. */
+  transform: translate(-50%, -50%);
+  transform-origin: center;
+}
+.promo-task .sidebar-notifications {
+  zoom: 2.3;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.promo-task .notification-current {
+  transition: none;
+}
+#workflows.promo-workflows {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  overflow: visible;
+}
+.promo-libraries {
+  position: absolute;
+  inset: 0;
+  perspective: 1200px;
+  --library-tile-size: 180px;
+}
+.promo-libraries .home-library-block {
+  position: absolute;
+  top: 185px;
+}
+.promo-libraries .home-library-block:nth-child(1) {
+  left: 80px;
+}
+.promo-libraries .home-library-block:nth-child(2) {
+  left: 300px;
+}
+.promo-libraries .home-library-block:nth-child(3) {
+  left: 520px;
+}
+.promo-libraries .home-library-block:nth-child(4) {
+  left: 740px;
+}
+.promo-libraries .promo-stream {
+  position: relative;
+  overflow: hidden;
+}
+.promo-stream .home-library-cell {
+  position: absolute;
+  width: 86px;
+  height: 86px;
+}
+.promo-flights {
+  position: absolute;
+  inset: 1px;
+  pointer-events: none;
+}
+.promo-flying-image {
+  position: absolute;
+  width: 86px;
+  height: 86px;
+  object-fit: contain;
+}
+.promo-turntable {
+  position: absolute;
+  left: 48px;
+  right: 48px;
+  top: 30px;
+  transform-origin: center 160px;
+}
+.promo-grid-window {
+  overflow: visible;
+}
+#promo-grid {
+  position: relative;
+}
+.promo-turntable .workflow-card {
+  position: relative;
+  transform-origin: top left;
+}
+.promo-turntable .workflow-card {
+  background: var(--bg);
+}
+.promo-pointer {
+  position: absolute;
+  width: 28px;
+  height: 35px;
+  left: 190px;
+  top: 290px;
+  opacity: 0;
+  filter: drop-shadow(1px 3px 3px #0004);
+}
+.promo-pulse {
+  position: absolute;
+  left: 177px;
+  top: 277px;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--accent);
+  border-radius: 50%;
+  opacity: 0;
+}
+.promo-end {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  font-size: 44px;
+  font-weight: 500;
+  letter-spacing: -1.5px;
+}
+#promo-brand {
+  max-width: 90%;
+  text-align: center;
+}
+.promo-end small {
+  font-size: 16px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+.promo-release {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 34px;
+}
+#promo-release {
+  font-size: 23px;
+  font-weight: 400;
+  letter-spacing: -0.3px;
+}
+@media (max-width: 650px) {
+  .promos-controls {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .promos-controls input[type="range"] {
+    order: 5;
+    flex-basis: 100%;
+  }
+}
+
+.promo-setup-position {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+#promo-setup {
+  zoom: 2.3;
+}
+
+/* Use native color emoji as image content; UI text and frames keep their theme. */
+.promo-emoji {
+  display: block;
+  width: 86px;
+  height: 86px;
+  font-family:
+    "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  font-size: 60px;
+  line-height: 86px;
+  text-align: center;
+  font-weight: 400;
+  font-style: normal;
+  white-space: nowrap;
+}
+
+.promo-emoji.promo-grid-emoji {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  font-size: 140px;
+  line-height: 1;
+}
+
+.promos-audio {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.promos-audio button {
+  display: grid;
+  place-items: center;
+  padding: 6px !important;
+}
+.promos-audio svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.promos-audio input[type="range"] {
+  width: 80px;
+  min-width: 50px;
+}
+@media (max-width: 850px) {
+  .promos-controls {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .promos-controls #promos-timeline {
+    flex-basis: calc(100% - 100px);
+  }
+}

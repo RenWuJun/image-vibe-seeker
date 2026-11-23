@@ -1,0 +1,4 @@
+#!/bin/sh
+# Preserve Chromium's sandbox defaults; never silently downgrade on launch.
+app_dir=$(dirname "$(readlink -f "$0")")
+exec "$app_dir/image-vibe-seeker" "$@"

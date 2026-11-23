@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'">
+<title>Image Vibe Seeker</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="promos.css"><link rel="stylesheet" href="image-viewer.css"></head>
+<body>
+<header class="titlebar"><div class="titlebar-sidebar" aria-hidden="true"></div><div class="titlebar-content"><div id="workspace-tabs" class="workspace-tabs" hidden><div id="tab-list" role="tablist" aria-label="Workspace tabs" data-i18n-aria-label="Workspace tabs"></div><button id="tab-add" type="button" aria-label="New tab" title="New tab" data-i18n-aria-label="New tab" data-i18n-title="New tab">+</button></div><div class="titlebar-drag" aria-hidden="true"></div><button id="notifications-compact" type="button" class="notification-bell notification-fallback" aria-label="Notifications" title="Notifications" aria-haspopup="dialog" aria-controls="notification-center" aria-expanded="false" data-i18n-aria-label="Notifications" data-i18n-title="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4M4 4 2 7M20 4l2 3"/></svg></button><span id="tab-status" role="status" class="tab-status"></span></div></header>
+<nav class="page-navigation" aria-label="Page navigation" hidden data-i18n-aria-label="Page navigation">
+  <button id="navigate-back" type="button" aria-label="Go back" title="Go back" disabled data-i18n-aria-label="Go back" data-i18n-title="Go back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l-6 6 6 6"/></svg></button>
+  <button id="navigate-forward" type="button" aria-label="Go forward" title="Go forward" disabled data-i18n-aria-label="Go forward" data-i18n-title="Go forward"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l6 6-6 6"/></svg></button>
+</nav>
+<template id="home-identity"><div class="home-identity"><button type="button" class="home-app-name">Image Vibe Seeker</button><button type="button" class="version"></button></div></template>
+<p id="startup" class="startup" role="status" data-i18n="Loading setup…">Loading setup…</p>
+<section id="welcome-screen" class="welcome-screen" hidden aria-labelledby="welcome-title">
+  <div class="welcome-form">
+    <h1 id="welcome-title">Image Vibe Seeker</h1>
+    <div class="welcome-language"><label for="welcome-language" data-i18n="Language">Language</label><app-select id="welcome-language" data-language-picker></app-select></div>
+    <p id="welcome-error" class="form-error" role="alert"></p>
+    <button id="welcome-next" type="button" class="arrow-button" disabled><span data-i18n="Next">Next</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
+  </div>
+</section>
+<section id="setup-screen" class="setup-screen" hidden aria-labelledby="setup-title">
+  <div class="setup-form">
+    <div class="setup-heading"><button id="setup-back" type="button" class="arrow-button text-button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg><span data-i18n="Back">Back</span></button><h1 id="setup-title" data-i18n="Setup">Setup</h1><button id="setup-skip" class="text-button" title="Open the workspace without applying these setup choices" data-i18n-title="Open the workspace without applying these setup choices" data-i18n="Skip to library">Skip to library</button></div>
+    <div class="field"><label for="setup-folder" data-i18n="Library folder">Library folder</label><div class="folder-field"><input id="setup-folder" placeholder="Enter a folder path or drop a folder here" data-i18n-placeholder="Enter a folder path or drop a folder here" aria-describedby="setup-folder-status setup-folder-registered" spellcheck="false" autocomplete="off"><button id="setup-pick" data-i18n="Choose folder">Choose folder</button></div><p id="setup-folder-status" class="hint folder-status" role="status" aria-live="polite" hidden><span id="setup-folder-icon" aria-hidden="true"></span><span id="setup-folder-message"></span></p><p id="setup-folder-registered" class="hint form-error" role="status" hidden></p></div>
+    <div class="field">
+      <span id="database-label" data-i18n="Database">Database</span>
+      <div class="database-modes" role="group" aria-labelledby="database-label">
+        <button id="setup-demo" type="button" aria-pressed="true" data-i18n="Demo mode">Demo mode <span>SQLite</span></button>
+        <button id="setup-advanced" type="button" aria-pressed="false" aria-expanded="false" aria-controls="setup-postgres" data-i18n="Advanced mode">Advanced mode <span>PostgreSQL</span></button>
+      </div>
+      <p id="database-note" class="hint" data-i18n="A saved local library. No database server required.">A saved local library. No database server required.</p>
+      <p id="setup-sqlite-empty" class="hint" role="status" hidden data-i18n="No existing database found. A new one will be created.">No existing database found. A new one will be created.</p>
+      <p id="database-postgres-note" class="hint" hidden data-i18n="Requires a running PostgreSQL server with pgvector available. Setup can create a database, but does not install the server.">Requires a running PostgreSQL server with pgvector available. Setup can create a database, but does not install the server.</p>
+      <div id="setup-sqlite" hidden>
+        <p data-i18n="Existing database detected">Existing database detected</p>
+        <p id="setup-sqlite-name" class="hint"></p>
+        <app-select id="setup-sqlite-path" aria-label="SQLite database file" data-i18n-aria-label="SQLite database file" hidden></app-select>
+        <label class="check-label" data-i18n="Use existing"><input id="setup-sqlite-link" type="checkbox"> Use existing</label>
+        <label class="check-label" data-i18n="Create new"><input id="setup-sqlite-new" type="checkbox" checked> Create new</label>
+        <p id="setup-sqlite-replace-note" class="hint" hidden data-i18n="Create new replaces the selected database. The existing file goes to the system bin.">Create new replaces the selected database. The existing file goes to the system bin.</p>
+      </div>
+      <div id="setup-postgres" class="postgres-fields" hidden>
+        <div class="field"><label for="setup-pg-host" data-i18n="Host">Host</label><input id="setup-pg-host" value="localhost" autocomplete="off"></div>
+        <div class="field"><label for="setup-pg-port" data-i18n="Port">Port</label><input id="setup-pg-port" value="5432" inputmode="numeric" autocomplete="off"></div>
+        <div class="field"><label for="setup-pg-user" data-i18n="User">User</label><input id="setup-pg-user" value="postgres" autocomplete="off"></div>
+        <div class="field"><label for="setup-pg-password" data-i18n="Password">Password</label><input id="setup-pg-password" type="password" autocomplete="off"><p class="hint" data-i18n="Kept only for this app session.">Kept only for this app session.</p></div>
+        <div class="setup-discovery">
+          <button id="setup-pg-discover" type="button" data-i18n="Connect to PostgreSQL">Connect to PostgreSQL</button>
+          <p id="setup-pg-discovery-status" class="hint" role="status"></p>
+          <div id="setup-pg-connected" hidden>
+            <div class="field"><label for="setup-pg-search" data-i18n="Search databases">Search databases</label><input id="setup-pg-search" type="search" autocomplete="off" placeholder="Search by database name" data-i18n-placeholder="Search by database name"></div>
+            <div id="setup-pg-discovery-results" role="group" aria-label="Discovered PostgreSQL databases" data-i18n-aria-label="Discovered PostgreSQL databases"></div>
+            <p id="setup-pg-no-results" class="hint" hidden data-i18n="No matching databases.">No matching databases.</p>
+            <label class="check-label" data-i18n="Link existing PostgreSQL database"><input id="setup-pg-link" type="checkbox" disabled> Link existing PostgreSQL database</label>
+            <div class="setup-pg-new">
+              <label class="check-label" data-i18n="Create new"><input id="setup-pg-create" type="checkbox" checked> Create new</label>
+              <div class="field"><label for="setup-pg-database" data-i18n="Database name">Database name</label><input id="setup-pg-database" value="imagevibeseeker" autocomplete="off" aria-describedby="setup-pg-name-error"><p id="setup-pg-name-error" class="form-error" role="status" hidden data-i18n="A database with this name already exists. Choose another name or select it from the list.">A database with this name already exists. Choose another name or select it from the list.</p></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="field"><label for="setup-model" data-i18n="Embedding model">Embedding model</label><app-select id="setup-model"></app-select><p id="model-description" class="hint"></p><p id="setup-model-mismatch" class="hint" role="status" hidden></p></div>
+    <div class="field"><label for="setup-device" data-i18n="Embedding device">Embedding device</label><app-select id="setup-device"></app-select><p id="hardware-detected"></p><p id="device-note" class="hint"></p></div>
+    <div class="field"><label for="setup-batch-size" data-i18n="Batch size">Batch size</label><input id="setup-batch-size" type="number" min="1" max="100" step="1" value="1"><p id="setup-batch-note" class="hint"></p></div>
+    <div class="setup-memory" aria-live="polite"><p id="setup-memory-available"></p><p data-i18n="Estimated usage:">Estimated usage: <span id="setup-memory-estimate">—</span> <span id="setup-memory-warning"></span></p><p id="setup-memory-note" class="hint"></p></div>
+    <details id="setup-installation-details" class="dependencies"><summary data-i18n="Installation details">Installation details</summary><p class="hint memory-note" data-i18n="RAM / VRAM estimates: FP32, one image at a time; not measured on this device. Apple GPUs use shared RAM. Actual usage depends on runtime and workload.">RAM / VRAM estimates: FP32, one image at a time; not measured on this device. Apple GPUs use shared RAM. Actual usage depends on runtime and workload.</p><dl><dt data-i18n="Backend">Backend</dt><dd id="setup-backend"></dd><dt data-i18n="Model">Model</dt><dd id="setup-model-code"></dd></dl><p id="setup-dependencies"></p><p class="hint" data-i18n="Backend dependencies and model weights are downloaded separately. Download size depends on the model and runtime.">Backend dependencies and model weights are downloaded separately. Download size depends on the model and runtime.</p></details>
+    <label class="check-label" data-i18n="Embed images after setup"><input id="auto-embed" type="checkbox" checked> Embed images after setup</label>
+    <label class="check-label" data-i18n="Calculate distances and density after embedding"><input id="setup-calculate" type="checkbox" checked> Calculate distances and density after embedding</label>
+    <p id="setup-next" class="hint" data-i18n="Embedding enables similarity search and image rankings.">Embedding enables similarity search and image rankings.</p>
+    <p id="setup-requirements" class="hint" role="status" data-i18n="Checking installation requirements…">Checking installation requirements…</p><button id="setup-recheck" class="text-button" hidden data-i18n="Check again">Check again</button>
+    <p id="setup-error" class="form-error" role="alert"></p>
+    <section id="setup-progress" class="setup-progress" aria-labelledby="setup-progress-title" hidden>
+      <h2 id="setup-progress-title" data-i18n="Setup progress">Setup progress</h2>
+      <div id="setup-progress-content"></div>
+    </section>
+    <div class="setup-actions"><button id="setup-install" class="primary" disabled data-i18n="Set up library">Set up library</button><button id="setup-play-promo" type="button" data-i18n="Play promo">Play promo</button><button id="setup-continue" hidden data-i18n="Open library">Open library</button></div>
+  </div>
+</section>
+<div id="workspace" class="workspace" hidden>
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-controls"><button id="sidebar-hide" aria-controls="sidebar" aria-expanded="true" class="sidebar-toggle" aria-label="Hide sidebar" title="Hide sidebar" data-i18n-aria-label="Hide sidebar" data-i18n-title="Hide sidebar"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="M16 9l-3 3 3 3"/></svg></button></div>
+  <div class="sidebar-destinations"><div class="sidebar-settings">
+    <button id="settings-toggle" type="button" class="settings-heading" aria-expanded="false" aria-controls="settings-content"><span data-i18n="Settings">Settings</span><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m4 10 4-4 4 4"/></svg></button>
+    <div class="settings-disclosure"><div id="settings-content" class="settings-content" inert aria-hidden="true"><div id="settings-nav" class="workflow-nav settings-nav"><button id="open-backends" class="nav" data-i18n="Embedding backends"><span class="nav-emoji" aria-hidden="true">⚙️</span>Embedding backends</button><button id="open-models" class="nav" data-i18n="Embedding models"><span class="nav-emoji" aria-hidden="true">🧠</span>Embedding models</button></div></div></div>
+  </div>
+</div><div class="sidebar-notifications"><button id="notifications-toggle" type="button" class="notification-bell " aria-label="Notifications" title="Notifications" aria-haspopup="dialog" aria-controls="notification-center" aria-expanded="false" data-i18n-aria-label="Notifications" data-i18n-title="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4M4 4 2 7M20 4l2 3"/></svg></button><button id="notification-current" type="button" class="notification-current" hidden aria-haspopup="dialog" aria-controls="notification-center" aria-expanded="false"><span id="notification-current-name"></span><span id="notification-current-progress" class="notification-progress" role="progressbar"><span class="notification-progress-fill"></span></span><span id="notification-current-status" hidden></span></button></div>
+</aside>
+<div id="sidebar-resize" role="separator" aria-label="Resize sidebar" aria-orientation="vertical" aria-controls="sidebar" tabindex="0" data-i18n-aria-label="Resize sidebar"></div>
+<button id="sidebar-show" aria-controls="sidebar" aria-expanded="false" class="sidebar-toggle" aria-label="Show sidebar" title="Show sidebar" hidden data-i18n-aria-label="Show sidebar" data-i18n-title="Show sidebar"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="M13 9l3 3-3 3"/></svg></button>
+<p id="sidebar-status" role="status" hidden></p>
+<main>
+<section id="backends-screen" class="backends-screen" hidden aria-labelledby="backends-title">
+  <div class="manager-heading"><div><h1 id="backends-title" data-i18n="Embedding backends">Embedding backends</h1><p class="hint" data-i18n="Install, select, or delete runtimes. Models are managed separately.">Install, select, or delete runtimes. Models are managed separately.</p></div></div>
+  <p id="backend-error" class="form-error" role="alert"></p>
+  <div id="backend-list" class="manager-list"></div>
+  <section id="embedding-folder" class="model-storage">
+    <div><p data-i18n="Embedding models are stored here.">Embedding models are stored here.</p><p id="models-folder-path" class="hint"></p></div>
+    <button id="models-folder-open" type="button" data-i18n="Open folder">Open folder</button>
+  </section>
+  <div id="model-list" class="manager-list"></div>
+</section>
+
+  <footer><span id="status" role="status" aria-live="polite" data-i18n="Ready">Ready</span></footer>
+</main>
+
+</div>
+<section id="notification-center" class="notification-center" popover="auto" role="dialog" aria-labelledby="notification-title">
+  <div class="notification-heading"><h2 id="notification-title" data-i18n="Notifications">Notifications</h2><button id="notifications-clear" type="button" data-i18n="Clear all" title="Clear finished tasks" data-i18n-title="Clear finished tasks">Clear all</button><button id="notifications-close" class="notification-icon" type="button" aria-label="Close notifications" title="Close notifications" data-i18n-aria-label="Close notifications" data-i18n-title="Close notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+  <p id="notification-error" class="form-error" role="alert" hidden></p>
+  <div id="notification-list" class="notification-list"></div>
+  <p id="notifications-empty" class="hint" data-i18n="No notifications">No notifications</p>
+</section>
+<script src="i18n-core.js"></script><script src="i18n.js"></script><script src="select.js"></script><script src="renderer.js"></script><script src="appearance.js"></script><script src="sidebar.js"></script><script src="dialogs.js"></script><script src="task-locks.js"></script><script src="setup.js"></script><script src="chart-scales.js"></script><script src="color-picker.js"></script><script src="scoring-rules.js"></script><script src="image-viewer.js"></script><script src="library-ui.js"></script><script src="promo-music.js"></script><script src="promos.js"></script><script src="workflows.js"></script><script src="tabs.js"></script><script src="menu.js"></script><script src="notification-feedback.js"></script><script src="notification-sounds.js"></script><script src="notifications.js"></script>
+</body></html>

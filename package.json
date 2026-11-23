@@ -1,0 +1,53 @@
+{
+  "name": "image-vibe-seeker-desktop",
+  "productName": "Image Vibe Seeker",
+  "version": "0.8.0",
+  "private": true,
+  "description": "Cross-platform Image Vibe Seeker desktop prototype",
+  "main": "src/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "check": "node scripts/check.cjs",
+    "test:desktop": "electron scripts/smoke.cjs",
+    "test:setup": "electron scripts/setup-smoke.cjs",
+    "test:startup": "electron scripts/startup-smoke.cjs",
+    "test:reset": "node scripts/reset-smoke.cjs",
+    "test:dialogs": "electron scripts/dialog-smoke.cjs",
+    "benchmark:sqlite": "node scripts/benchmark-sqlite.cjs",
+    "pack:mac": "electron-builder --mac dir --arm64 --config electron-builder.local.cjs",
+    "dist:mac": "electron-builder --mac dmg --arm64 --config electron-builder.local.cjs",
+    "test:packaged": "node scripts/packaged-smoke.cjs",
+    "pack:linux": "electron-builder --linux dir --x64 --config electron-builder.linux.cjs",
+    "dist:linux": "electron-builder --linux deb AppImage tar.gz --x64 --config electron-builder.linux.cjs",
+    "test:i18n": "electron scripts/i18n-smoke.cjs",
+    "test:notifications": "electron scripts/notifications-smoke.cjs",
+    "test:library-locks": "electron scripts/library-locks-smoke.cjs",
+    "test:page-recovery": "electron scripts/page-recovery-smoke.cjs",
+    "test:about": "electron scripts/about-smoke.cjs",
+    "test:startup-loading": "electron scripts/startup-loading-smoke.cjs",
+    "test:duplicate-folder": "electron scripts/duplicate-folder-smoke.cjs",
+    "test:menu": "electron scripts/menu-smoke.cjs",
+    "test:windows": "electron scripts/window-smoke.cjs",
+    "pack:win": "electron-builder --win dir --x64 --config electron-builder.windows.cjs",
+    "dist:win": "electron-builder --win nsis --x64 --config electron-builder.windows.cjs",
+    "test:promos": "electron scripts/promos-smoke.cjs"
+  },
+  "devDependencies": {
+    "electron": "45.2.1",
+    "electron-builder": "26.18.0",
+    "prettier": "3.9.10"
+  },
+  "dependencies": {
+    "@imagemagick/magick-wasm": "0.0.46",
+    "iconv-lite": "0.7.3",
+    "pg": "8.23.1",
+    "sharp": "0.35.5",
+    "yaml": "2.9.1"
+  },
+  "author": {
+    "name": "Wujun Ren"
+  },
+  "homepage": "https://github.com/RenWuJun/ImageVibeSeeker",
+  "license": "Apache-2.0"
+}

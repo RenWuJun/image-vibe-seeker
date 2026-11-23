@@ -1,0 +1,10 @@
+[
+  { "name": "JPEG", "extensions": ["jpg", "jpeg", "jfif", "jpe"], "mime": "image/jpeg" },
+  { "name": "PNG", "extensions": ["png"], "mime": "image/png" },
+  { "name": "WebP", "extensions": ["webp"], "mime": "image/webp" },
+  { "name": "GIF", "extensions": ["gif"], "mime": "image/gif" },
+  { "name": "BMP", "extensions": ["bmp"], "previewDecoder": "Bmp" },
+  { "name": "TIFF", "extensions": ["tif", "tiff"] },
+  { "name": "AVIF", "extensions": ["avif"], "mime": "image/avif", "previewFallback": "Avif" },
+  { "name": "HEIC/HEIF", "extensions": ["heic", "heif"], "previewDecoder": "Heic" }
+]
