@@ -162,9 +162,16 @@ test('portable weights are copied and verified without changing the source',asyn
  assert.ok(calls.some(c=>c.args.includes('prepare')));
  const restored=new BackendManager(manager.root,()=>{},{platform:'darwin',arch:'arm64'});await restored.init();assert.equal(restored.job.kind,'model');assert.equal(restored.job.running,false);
 });
-test('missing Python is reported before creating a setup library', async t=>{
- const {manager,input}=await fixture(t);let configured=false;manager.configureLibrary=async()=>{configured=true};manager.findPython=async()=>{throw new Error('Install Python 3.11–3.13')};
- assert.equal((await manager.checkSetup('pytorch-mps')).ready,false);await assert.rejects(manager.setup(input),/Install Python/);assert.equal(configured,false);
+test('setup preview stays offline and backend installation prepares Python on demand', async t=>{
+ const {manager,input,calls}=await fixture(t);
+ let preparations=0;
+ manager.findPython=async()=>{preparations++;return '/private/test-python';};
+ assert.equal((await manager.checkSetup('pytorch-mps')).ready,true);
+ assert.equal(preparations,0);
+ await manager.setup({...input,autoEmbed:false});await manager.task;
+ assert.equal(manager.job.phase,'complete');
+ assert.equal(preparations,1);
+ assert.ok(calls.some(call=>call.args.includes('venv')));
 });
 test('embedding failure cannot mark first setup complete and retry reuses prepared model',async t=>{
  let fail=true;const {manager,input,calls}=await fixture(t,async(_cmd,args)=>{if(fail&&args[1]==='embed')throw new Error('Embedding failed')});

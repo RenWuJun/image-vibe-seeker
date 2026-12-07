@@ -1,4 +1,8 @@
 {
+  "Requires a compatible Windows GPU and DirectX 12 driver.": "需要兼容的 Windows GPU 和 DirectX 12 驱动程序。",
+  "Runtime downloads require HTTPS.": "下载运行环境需要 HTTPS。",
+  "Runtime download checksum mismatch.": "下载的运行环境校验和不匹配。",
+  "Python setup tool archive is missing its executable.": "Python 安装工具压缩包缺少可执行文件。",
   " (estimate)": "（估算）",
   " Available VRAM = the smaller of available RAM and Metal’s recommended GPU budget.": " 可用显存为可用内存与 Metal 建议 GPU 预算中的较小值。",
   " · Best {best} · Worst {worst} · Average density {density}": " · 最佳 {best} · 最差 {worst} · 平均密度 {density}",
@@ -465,6 +469,7 @@
   "Prioritizes model capacity over speed and memory efficiency.": "优先考虑模型容量，而非速度和内存效率。",
   "Promo volume": "宣传动画音量",
   "Promos": "宣传片",
+  "Setup will prepare Python, the embedding runtime, and the model.": "设置时将自动准备 Python、嵌入运行环境和模型。",
   "Python is ready. Setup will install the embedding runtime and model.": "Python 已就绪。设置将安装嵌入运行环境和模型。",
   "Query": "查询",
   "Queue sync and embed": "将同步并嵌入加入队列",

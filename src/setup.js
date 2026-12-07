@@ -258,7 +258,7 @@ function updateMemoryEstimate(model) {
   const unit = cpu ? "RAM" : "VRAM";
   const available = cpu
     ? setupMemory?.availableRAMBytes
-    : setupMemory?.availableVRAMBytes;
+    : ['nvidia', 'apple'].includes(vendor) ? setupMemory?.availableVRAMBytes : null;
   $("setup-memory-available").hidden = !Number.isFinite(available);
   i18n.text(
     $("setup-memory-available"),
@@ -356,7 +356,7 @@ function updateSetup() {
     $("setup-model-code"),
     model ? `${model.model} / ${model.pretrained}` : "",
   );
-  i18n.text($("setup-dependencies"), desktopState.dependencies.join(", "));
+  i18n.text($("setup-dependencies"), (backend?.dependencies || desktopState.dependencies).join(", "));
   updateMemoryEstimate(model);
   const running =
     Boolean(desktopState.job?.running) || setupBusy || discoveringDatabases;
@@ -614,15 +614,15 @@ function applyState(state) {
     $("setup-device").setOptions(
       state.backends.map((backend) => ({
         value: backend.vendor,
-        label: {
+        label: backend.label || {
           apple: "Apple GPU · Metal",
           cpu: "CPU",
           nvidia: "NVIDIA GPU · CUDA",
           amd: "AMD GPU",
         }[backend.vendor],
         description: backend.available
-          ? backend.vendor === state.hardware.vendor
-            ? i18n.m("Detected: {0}", { 0: state.hardware.description })
+          ? backend.vendor === state.hardware.vendor || state.hardware.directMLAdapters?.[backend.vendor]
+            ? i18n.m("Detected: {0}", { 0: state.hardware.directMLAdapters?.[backend.vendor] || state.hardware.description })
             : i18n.m("Available")
           : i18n.m(backend.reason),
         disabled: !backend.available,

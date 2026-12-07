@@ -6,6 +6,8 @@ const { spawn, execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 const exec = promisify(execFile);
 const catalog = require('./catalog.cjs');
+const {preparePython} = require('./python-runtime.cjs');
+const pythonTargets = require('./source-runtime.json').targets;
 const platformTools = require('./platform.cjs');
 const hardwareTools = require('./hardware.cjs');
 const { randomUUID } = require('node:crypto');
@@ -25,6 +27,7 @@ class BackendManager {
     this.platform = options.platform || process.platform; this.arch = options.arch || process.arch;
     this.trash = options.trash || (async () => { throw new Error("System bin is unavailable. Nothing was deleted."); });
     this.run = options.run || this.runProcess.bind(this);
+    this.preparePython = options.preparePython || preparePython;
     this.findPython = options.findPython || this.locatePython.bind(this);
     this.getGPUInfo = options.getGPUInfo || (async () => ({}));
     this.getPreferredSystemLanguages = options.getPreferredSystemLanguages || (() => []);
@@ -169,6 +172,10 @@ class BackendManager {
         const result = await this.verifyRuntime(id);
         const identity = hardwareTools.identity(backend, result, this.hardware);
         this.runtimeChecks[id] = {available:true, identity};
+        if (backend.device.startsWith('dml-') && result.gpu) {
+          this.hardware.directMLAdapters ??= {};
+          this.hardware.directMLAdapters[backend.vendor] = result.gpu;
+        }
         if (backend.device === 'cuda') {
           this.hardware.cudaAvailable = true;
           this.hardware.vendor = 'nvidia';
@@ -288,7 +295,7 @@ class BackendManager {
     this.model(input.modelId);
     const batchSize = input.batchSize ?? 1;
     if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > 100) throw new Error("Batch size must be between 1 and 100.");
-    if (!['auto', 'apple', 'nvidia', 'amd', 'cpu'].includes(input.vendor) || typeof input.autoEmbed !== 'boolean') throw new Error('Invalid setup options.');
+    if (!['auto', 'apple', 'nvidia', 'amd', 'intel', 'cpu'].includes(input.vendor) || typeof input.autoEmbed !== 'boolean') throw new Error('Invalid setup options.');
     if (input.calculateAfterEmbed != null && typeof input.calculateAfterEmbed !== "boolean") throw new Error("Invalid distance calculation option.");
     if (!this.allowedFolders.has(input.folder)) throw new Error('Choose an image folder first.');
     if (!(await fs.stat(input.folder)).isDirectory()) throw new Error('The image folder is no longer available.');
@@ -372,7 +379,18 @@ class BackendManager {
       child.once('close', code => finish(code === 0 && !this.job?.cancelled ? null : new Error(this.job?.cancelled ? 'Cancelled' : `Task exited with code ${code}. See details below.`)));
     });
   }
-  async locatePython() {
+  async locatePython(id) {
+    if (id && this.knownBackend(id).device.startsWith('dml-')) {
+      // Source launches supply a 3.13 IVS_PYTHON, which cannot load the DirectML wheel.
+      return this.preparePython(path.join(this.root, 'python-runtime-directml'), {...process.env}, '3.12.12');
+    }
+    if (!process.env.IVS_PYTHON && pythonTargets[`${this.platform}-${this.arch}`]) {
+      if (!this.pythonPreparation) {
+        this.pythonPreparation = this.preparePython(path.join(this.root, 'python-runtime'), {...process.env})
+          .finally(() => { this.pythonPreparation = undefined; });
+      }
+      return this.pythonPreparation;
+    }
     for (const {command,args} of platformTools.pythonCandidates(this.platform)) {
       try {
         const { stdout } = await exec(command, [...args, '-c', 'import sys,platform,json;print(json.dumps([sys.version_info[0],sys.version_info[1],platform.machine(),sys.executable]))'], { timeout: 5000, windowsHide: true });
@@ -464,7 +482,7 @@ class BackendManager {
     this.state.installed[id] = { status: 'installing' }; await this.save();
     try {
       this.progress('runtime', i18n.m("Preparing Python environment…"));
-      const python = await this.findPython(); this.checkCancelled();
+      const python = await this.findPython(id); this.checkCancelled();
       const folder = path.join(this.root, 'backends', id);
       await this.trashIfExists(folder);
       await this.run(python, ['-m', 'venv', folder]);
@@ -545,6 +563,7 @@ class BackendManager {
     try {
       this.backend(id);
       if(this.state.installed[id]?.status==='ready')return {ready:true,message:'Embedding runtime is installed.'};
+      if (pythonTargets[`${this.platform}-${this.arch}`]) return {ready:true,message:'Setup will prepare Python, the embedding runtime, and the model.'};
       await this.findPython();return {ready:true,message:'Python is ready. Setup will install the embedding runtime and model.'};
     } catch(error) {return {ready:false,message:error.message};}
   }

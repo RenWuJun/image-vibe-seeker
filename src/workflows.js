@@ -1876,7 +1876,7 @@
     const choices = (state) =>
       state.backends.map((backend) => ({
         value: backend.id,
-        label: labels[backend.vendor],
+        label: backend.label || labels[backend.vendor],
         disabled: !backend.available,
         description: backend.available ? backend.name : i18n.m(backend.reason),
       }));

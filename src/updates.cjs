@@ -1,7 +1,8 @@
 // Read-only release discovery. Downloads open in the browser; nothing is installed here.
 const https = require('node:https');
 const { version } = require('../package.json');
-const repository = 'https://github.com/RenWuJun/ImageVibeSeeker';
+const repositoryPath = 'RenWuJun/image-vibe-seeker';
+const repository = `https://github.com/${repositoryPath}`;
 const links = Object.freeze({ repository, documentation: `${repository}/wiki`, releases: `${repository}/releases`, issues: `${repository}/issues`, license: 'https://www.apache.org/licenses/LICENSE-2.0' });
 function versionParts(value) {
   const match = /^v?(\d+)\.(\d+)\.(\d+)(?:\+[\w.-]+)?$/.exec(value || '');
@@ -15,7 +16,7 @@ function trustedDownload(value) {
   try {
     const url = new URL(value);
     return url.origin === 'https://github.com' && !url.username && !url.password &&
-      url.pathname.startsWith('/RenWuJun/ImageVibeSeeker/releases/download/');
+      url.pathname.startsWith(`/${repositoryPath}/releases/download/`);
   } catch { return false; }
 }
 function compatibleAsset(asset, platform, arch, debian) {
@@ -48,7 +49,7 @@ function selectRelease(releases, {currentVersion = version, platform = process.p
 }
 function requestPage(page) {
   return new Promise((resolve,reject) => {
-    const request = https.get(`https://api.github.com/repos/RenWuJun/ImageVibeSeeker/releases?per_page=100&page=${page}`, {
+    const request = https.get(`https://api.github.com/repos/${repositoryPath}/releases?per_page=100&page=${page}`, {
       headers: {'User-Agent':`Image-Vibe-Seeker/${version}`, Accept:'application/vnd.github+json', 'X-GitHub-Api-Version':'2022-11-28'},
     }, response => {
       if (response.statusCode !== 200) {

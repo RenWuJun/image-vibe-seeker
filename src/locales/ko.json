@@ -1,4 +1,8 @@
 {
+  "Requires a compatible Windows GPU and DirectX 12 driver.": "호환되는 Windows GPU와 DirectX 12 드라이버가 필요합니다.",
+  "Runtime downloads require HTTPS.": "런타임 다운로드에는 HTTPS가 필요합니다.",
+  "Runtime download checksum mismatch.": "다운로드 체크섬이 일치하지 않습니다.",
+  "Python setup tool archive is missing its executable.": "Python 설치 도구 압축 파일에 실행 파일이 없습니다.",
   " (estimate)": " (추정)",
   " Available VRAM = the smaller of available RAM and Metal’s recommended GPU budget.": " 사용 가능한 VRAM은 사용 가능한 RAM과 Metal 권장 GPU 메모리 한도 중 작은 값입니다.",
   " · Best {best} · Worst {worst} · Average density {density}": " · 최상 {best} · 최하 {worst} · 평균 밀도 {density}",
@@ -465,6 +469,7 @@
   "Prioritizes model capacity over speed and memory efficiency.": "속도와 메모리 효율보다 모델 용량을 우선합니다.",
   "Promo volume": "프로모션 영상 음량",
   "Promos": "홍보 영상",
+  "Setup will prepare Python, the embedding runtime, and the model.": "설치 과정에서 Python, 임베딩 런타임 및 모델을 준비합니다.",
   "Python is ready. Setup will install the embedding runtime and model.": "Python이 준비되었습니다. 임베딩 실행 환경과 모델을 설치합니다.",
   "Query": "쿼리",
   "Queue sync and embed": "동기화 및 임베딩을 대기열에 추가",

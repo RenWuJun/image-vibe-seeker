@@ -1,9 +1,32 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const {selectRelease, UpdateChecker, compatibleAsset, trustedDownload} = require('../src/updates.cjs');
-const base = 'https://github.com/RenWuJun/ImageVibeSeeker/releases/download/v0.9.0/';
+const base = 'https://github.com/RenWuJun/image-vibe-seeker/releases/download/v0.9.0/';
 const asset = name => ({name, state:'uploaded', browser_download_url:base + name});
 const release = (tag_name, ...names) => ({tag_name, assets:names.map(asset)});
 const target = {platform:'darwin', arch:'arm64', currentVersion:'0.8.0'};
+test('default release request and download validation use the renamed repository', async t => {
+  const https = require('node:https'), {EventEmitter} = require('node:events');
+  const requests = [];
+  t.mock.method(https, 'get', (url, options, receive) => {
+    requests.push(url);
+    const request = new EventEmitter();
+    queueMicrotask(() => {
+      const response = new EventEmitter();
+      response.statusCode = 200;
+      receive(response);
+      response.emit('data', Buffer.from(JSON.stringify([
+        release('v0.9.0', 'Image-Vibe-Seeker-0.9.0-arm64.dmg'),
+      ])));
+      response.emit('end');
+      request.emit('close');
+    });
+    return request;
+  });
+  const result = await new UpdateChecker(target).check();
+  assert.deepEqual(requests, ['https://api.github.com/repos/RenWuJun/image-vibe-seeker/releases?per_page=100&page=1']);
+  assert.equal(result.status, 'available');
+  assert.equal(result.download, base + 'Image-Vibe-Seeker-0.9.0-arm64.dmg');
+});
 test('release selection compares numeric versions and ignores drafts, prereleases and source-only assets', () => {
   const releases = [
     release('v0.9.0', 'Image-Vibe-Seeker-0.9.0-arm64.dmg'),
@@ -38,7 +61,7 @@ test('package selection requires the correct OS and explicit CPU architecture', 
   assert.equal(compatibleAsset({...asset(cases[0][3]),state:'new'},'darwin','arm64',false),false);
 });
 test('download links must belong to this repository on HTTPS GitHub', () => {
-  for(const url of ['file:///tmp/test','https://evil.test/file','https://github.com/other/repo/releases/download/v1/file','https://github.com.evil.test/RenWuJun/ImageVibeSeeker/releases/download/file','https://user@github.com/RenWuJun/ImageVibeSeeker/releases/download/file']) {
+  for(const url of ['file:///tmp/test','https://evil.test/file','https://github.com/other/repo/releases/download/v1/file','https://github.com.evil.test/RenWuJun/image-vibe-seeker/releases/download/file','https://user@github.com/RenWuJun/image-vibe-seeker/releases/download/file']) {
     assert.equal(trustedDownload(url),false,url);
     assert.equal(compatibleAsset({...asset('Image-Vibe-Seeker-0.9.0-arm64.dmg'),browser_download_url:url},'darwin','arm64'),false);
   }

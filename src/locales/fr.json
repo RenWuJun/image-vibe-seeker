@@ -1,4 +1,8 @@
 {
+  "Requires a compatible Windows GPU and DirectX 12 driver.": "Nécessite un GPU Windows compatible et un pilote DirectX 12.",
+  "Runtime downloads require HTTPS.": "Les téléchargements nécessitent HTTPS.",
+  "Runtime download checksum mismatch.": "La somme de contrôle du téléchargement ne correspond pas.",
+  "Python setup tool archive is missing its executable.": "L’exécutable manque dans l’archive de l’outil d’installation de Python.",
   " (estimate)": " (estimation)",
   " Available VRAM = the smaller of available RAM and Metal’s recommended GPU budget.": " La VRAM disponible correspond au minimum entre la RAM disponible et le budget GPU recommandé par Metal.",
   " · Best {best} · Worst {worst} · Average density {density}": " · Meilleur {best} · Pire {worst} · Densité moyenne {density}",
@@ -465,6 +469,7 @@
   "Prioritizes model capacity over speed and memory efficiency.": "Privilégie la capacité du modèle plutôt que la vitesse et l’économie de mémoire.",
   "Promo volume": "Volume de la vidéo promotionnelle",
   "Promos": "Promos",
+  "Setup will prepare Python, the embedding runtime, and the model.": "La configuration préparera Python, le moteur de calcul et le modèle.",
   "Python is ready. Setup will install the embedding runtime and model.": "Python est prêt. La configuration installera l’environnement d’embedding et le modèle.",
   "Query": "Requête",
   "Queue sync and embed": "Mettre la synchronisation et la génération des embeddings en file",

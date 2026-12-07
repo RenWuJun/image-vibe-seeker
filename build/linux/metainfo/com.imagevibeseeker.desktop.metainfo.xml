@@ -18,7 +18,7 @@
     <p>Image Vibe Seeker helps you explore image collections using semantic text and image search. Browse images at their original aspect ratios, compare similar images, explore paths through a collection and rank images using scores and visual statistics.</p>
     <p>Manage multiple libraries with a local SQLite database or a PostgreSQL server with pgvector. Images stay in their library folders. Embedding models run locally after setup, with separate controls for models and inference backends.</p>
     <p>The desktop interface supports English, Simplified Chinese, Spanish, Japanese, French, German, Russian and Korean.</p>
-    <p>Python 3.11–3.14 is required for embedding backend setup. An internet connection is needed to download model weights and runtimes. Supported hardware depends on the selected backend and its installed drivers.</p>
+    <p>Embedding setup prepares Python automatically. An internet connection is needed to download model weights and runtimes. Supported hardware depends on the selected backend and its installed drivers.</p>
   </description>
   <launchable type="desktop-id">image-vibe-seeker.desktop</launchable>
   <icon type="stock">image-vibe-seeker</icon>

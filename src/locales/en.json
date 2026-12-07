@@ -1,4 +1,8 @@
 {
+  "Requires a compatible Windows GPU and DirectX 12 driver.": "Requires a compatible Windows GPU and DirectX 12 driver.",
+  "Runtime downloads require HTTPS.": "Runtime downloads require HTTPS.",
+  "Runtime download checksum mismatch.": "Runtime download checksum mismatch.",
+  "Python setup tool archive is missing its executable.": "Python setup tool archive is missing its executable.",
   " (estimate)": " (estimate)",
   " Available VRAM = the smaller of available RAM and Metal’s recommended GPU budget.": " Available VRAM = the smaller of available RAM and Metal’s recommended GPU budget.",
   " · Best {best} · Worst {worst} · Average density {density}": " · Best {best} · Worst {worst} · Average density {density}",
@@ -465,6 +469,7 @@
   "Prioritizes model capacity over speed and memory efficiency.": "Prioritizes model capacity over speed and memory efficiency.",
   "Promo volume": "Promo volume",
   "Promos": "Promos",
+  "Setup will prepare Python, the embedding runtime, and the model.": "Setup will prepare Python, the embedding runtime, and the model.",
   "Python is ready. Setup will install the embedding runtime and model.": "Python is ready. Setup will install the embedding runtime and model.",
   "Query": "Query",
   "Queue sync and embed": "Queue sync and embed",

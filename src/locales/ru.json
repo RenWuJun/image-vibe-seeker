@@ -1,4 +1,8 @@
 {
+  "Requires a compatible Windows GPU and DirectX 12 driver.": "Требуются совместимый графический процессор для Windows и драйвер DirectX 12.",
+  "Runtime downloads require HTTPS.": "Для загрузки среды выполнения требуется HTTPS.",
+  "Runtime download checksum mismatch.": "Контрольная сумма загрузки не совпадает.",
+  "Python setup tool archive is missing its executable.": "В архиве инструмента установки Python отсутствует исполняемый файл.",
   " (estimate)": " (оценка)",
   " Available VRAM = the smaller of available RAM and Metal’s recommended GPU budget.": " Доступная видеопамять — меньшее из доступной ОЗУ и рекомендованного Metal бюджета GPU.",
   " · Best {best} · Worst {worst} · Average density {density}": " · Лучшее {best} · Худшее {worst} · Средняя плотность {density}",
@@ -465,6 +469,7 @@
   "Prioritizes model capacity over speed and memory efficiency.": "Приоритет — ёмкость модели, а не скорость и экономия памяти.",
   "Promo volume": "Громкость проморолика",
   "Promos": "Проморолики",
+  "Setup will prepare Python, the embedding runtime, and the model.": "При настройке будут подготовлены Python, среда выполнения и модель.",
   "Python is ready. Setup will install the embedding runtime and model.": "Python готов. Будут установлены среда эмбеддингов и модель.",
   "Query": "Запрос",
   "Queue sync and embed": "Добавить синхронизацию и эмбеддинг в очередь",

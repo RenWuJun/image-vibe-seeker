@@ -3,6 +3,11 @@ const appDialogs = require('../src/app-dialogs.cjs');
 const {app,BrowserWindow,nativeImage}=require('electron');
 const fs=require('node:fs/promises'),sync=require('node:fs'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict');
 const {DatabaseSync}=require('node:sqlite');
+// Exercise automatic preparation through the real backend flow without downloads
+// or an externally supplied Python interpreter from the source launcher.
+delete process.env.IVS_PYTHON;
+let pythonPreparations=0;
+require('../src/python-runtime.cjs').preparePython=async()=>{pythonPreparations++;return '/fixture/python';};
 const {BackendManager}=require('../src/backend-manager.cjs');
 const {Features}=require('../src/features.cjs');
 let features;
@@ -29,7 +34,7 @@ require('electron').shell.trashItem=async file=>{
  const target=path.join(bin,binned.length+'-'+path.basename(file));
  await fs.rename(file,target);binned.push({source:file,target});
 };
-let pythonReady=false,failEmbedding=true,selectedDatabase=null;
+let failEmbedding=true,selectedDatabase=null;
 let memoryBytes=8e9, memoryReads=0, memoryReadPause=null, embeddingPause=null;
 const searchCalls=[];
 require('../src/memory.cjs').readMemory=async()=>{
@@ -38,7 +43,6 @@ require('../src/memory.cjs').readMemory=async()=>{
  if(memoryReadPause)await memoryReadPause;
  return value;
 };
-BackendManager.prototype.locatePython=async()=>{if(!pythonReady)throw new Error('Install Python 3.11–3.13, then check again.');return '/fixture/python'};
 BackendManager.prototype.probeDevice=async()=>({version:'fixture'});
 BackendManager.prototype.runProcess=async function(command,args,{onEvent}={}){
  await new Promise(r=>setTimeout(r,80));this.checkCancelled();
@@ -84,7 +88,9 @@ app.on('web-contents-created',(_event,contents)=>{
    assert.equal(await js("!!document.getElementById('setup-language')"),false);
    await fs.writeFile(path.join(os.tmpdir(),'ivs-welcome.png'),(await contents.capturePage()).toPNG());
    await click('welcome-next');
-   await wait("!document.getElementById('setup-screen').hidden && !document.getElementById('setup-recheck').hidden");
+   await wait("!document.getElementById('setup-screen').hidden && document.getElementById('setup-requirements').textContent==='Setup will prepare Python, the embedding runtime, and the model.'");
+   assert.equal(await js("document.getElementById('setup-recheck').hidden"),true);
+   assert.equal(pythonPreparations,0,'Opening setup must not download Python');
    const typeFolder=async value=>{
     await js("document.getElementById('setup-folder').value="+JSON.stringify(value)+";document.getElementById('setup-folder').dispatchEvent(new Event('input'))");
     await js('window.setupNavigation.whenIdle()');
@@ -137,9 +143,10 @@ app.on('web-contents-created',(_event,contents)=>{
    await js("document.getElementById('setup-batch-size').value=3;document.getElementById('setup-batch-size').dispatchEvent(new Event('input'))");
    assert.equal(await js("document.getElementById('setup-memory-estimate').className"),'memory-enough');
    await click('setup-pick');await wait("!!document.getElementById('setup-folder').value");
-   assert.equal(await js("document.getElementById('setup-install').disabled"),true);
-   assert.match(await js("document.getElementById('setup-requirements').textContent"),/Python/);
-   pythonReady=true;await click('setup-recheck');await wait("!document.getElementById('setup-install').disabled");
+   await wait("!document.getElementById('setup-install').disabled");
+   assert.equal(await js("document.getElementById('setup-requirements').textContent"),'Setup will prepare Python, the embedding runtime, and the model.');
+   assert.equal(await js("document.getElementById('setup-recheck').hidden"),true);
+   assert.equal(pythonPreparations,0,'Configuring setup must not download Python');
    assert.equal(await js("document.getElementById('setup-sqlite').hidden"),true);
    assert.equal(await js("document.querySelector('label[for=setup-folder]').textContent"),'Library folder');
    assert.equal(await js("document.getElementById('setup-sqlite-empty').hidden"),false);
@@ -157,6 +164,7 @@ app.on('web-contents-created',(_event,contents)=>{
    await js('window.pendingMemoryRead=refreshSetupMemory();void 0');
    await click('setup-install');
    await wait("desktopState.job?.running && desktopState.job.phase==='embedding'");
+   assert.equal(pythonPreparations,1,'Starting setup prepares Python automatically');
    const promoJob = await js('desktopState.job.id');
    assert.equal(await js("document.getElementById('setup-play-promo').disabled"),false);
    await click('setup-play-promo');
@@ -201,6 +209,7 @@ app.on('web-contents-created',(_event,contents)=>{
    await wait("!!document.fullscreenElement");
    releaseFirstScan();scanPause=null;
    await wait("!document.getElementById('setup-continue').hidden && !document.getElementById('setup-promo-player') && !document.fullscreenElement");
+   assert.equal(pythonPreparations,1,'Retrying with the installed backend reuses Python');
    assert.equal(await js("document.activeElement.id"),'setup-continue','Completion closes fullscreen promo and focuses Open library');
    // A completed setup can still replay the promo without unrelated state refreshes closing it.
    await click('setup-play-promo');
@@ -523,7 +532,7 @@ app.on('web-contents-created',(_event,contents)=>{
    console.log('PASS: Add library returns to Home with the new library selected while setup is still running; Notifications retains progress; first-time setup and cancelled replacement stay on Setup.');
    console.log('PASS: automatic root SQLite detection, existing-file selection, tab drafts, replacement cancellation, fresh identity, preserved original in bin and unchanged image files.');
    console.log('PASS: Maintenance Sync and embed recreates a missing root-local database, embeds images, refreshes database status and preserves the outside file.');
-   console.log('PASS: Welcome → Setup, Add Library cancellation without changing existing profiles, missing-Python guidance, preflight, initial embedding failure, retry, unchecked automatic embedding with browsable images, explicit Open library, returning to setup, successful embedding and profile reuse; unified basic/text/image search, real HEIC drop, mutual exclusion, automatic filters and tab restoration. Downloads/inference mocked.');
+   console.log('PASS: Welcome → Setup, Add Library cancellation without changing existing profiles, automatic Python preparation only after starting setup, preflight, initial embedding failure, retry with reused Python, unchecked automatic embedding with browsable images, explicit Open library, returning to setup, successful embedding and profile reuse; unified basic/text/image search, real HEIC drop, mutual exclusion, automatic filters and tab restoration. Downloads/inference mocked.');
    clearTimeout(timer);for(const win of BrowserWindow.getAllWindows())win.destroy();await fs.rm(root,{recursive:true,force:true,maxRetries:10,retryDelay:100});app.exit(0);
   }catch(error){console.error(error);clearTimeout(timer);for(const win of BrowserWindow.getAllWindows())win.destroy();await fs.rm(root,{recursive:true,force:true,maxRetries:10,retryDelay:100});app.exit(1)}
  });

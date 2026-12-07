@@ -12,6 +12,28 @@ async function detect({platform, arch, getGPUInfo, exec = execute}) {
   } catch { /* Driver probing below remains independent. */ }
   finally { clearTimeout(timer); }
   const hardware = platformTools.hardwareFromGPU(info, platform, arch);
+  if (platform === 'win32' && arch === 'x64') {
+    // Electron may report only the adapter driving its window on a hybrid PC.
+    let adapters = (info?.gpuDevice || []).map(device => ({
+      vendorId: Number(device.vendorId), name: device.deviceString || device.vendorString,
+    }));
+    try {
+      const {stdout} = await exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+        'Get-CimInstance Win32_VideoController -ErrorAction Stop | Where-Object { $_.ConfigManagerErrorCode -eq 0 -and $_.InstalledDisplayDrivers -and $_.Name -notlike "Microsoft Basic*" } | Select-Object PNPDeviceID,Name | ConvertTo-Json -Compress'],
+        {timeout:5000, windowsHide:true, maxBuffer:65536});
+      adapters = [].concat(JSON.parse(stdout.trim() || '[]')).map(adapter => ({
+        vendorId: parseInt(/^PCI\\VEN_([0-9A-F]{4})/i.exec(adapter.PNPDeviceID)?.[1], 16),
+        name: adapter.Name,
+      }));
+    } catch { /* The Electron PCI inventory is also available without CIM. */ }
+    hardware.directMLAdapters = {};
+    for (const [vendor, id] of [['amd', 0x1002], ['intel', 0x8086]]) {
+      const adapter = adapters.find(candidate => candidate.vendorId === id);
+      if (adapter) {
+        hardware.directMLAdapters[vendor] = adapter.name || (vendor === 'amd' ? 'AMD GPU' : 'Intel GPU');
+      }
+    }
+  }
   hardware.cudaAvailable = false;
   hardware.nvidiaDevices = [];
   if (['linux','win32'].includes(platform) && arch === 'x64') {
@@ -34,6 +56,11 @@ async function detect({platform, arch, getGPUInfo, exec = execute}) {
       } catch { /* A display adapter name alone does not prove the CUDA driver works. */ }
     }
   }
+  const [preferred] = Object.keys(hardware.directMLAdapters || {});
+  if (!hardware.cudaAvailable && preferred) {
+    hardware.vendor = preferred;
+    hardware.description = hardware.directMLAdapters[preferred];
+  }
   return hardware;
 }
 
@@ -50,6 +77,7 @@ async function verify(python, device, exec = execute) {
 }
 
 function identity(backend, result, hardware) {
+  if (backend.device.startsWith('dml-')) return result?.gpu ? backend.device + ':' + result.gpu : null;
   if (backend.device !== 'cuda') return backend.device;
   if (result?.uuid) return 'cuda:' + result.uuid;
   const matches = hardware.nvidiaDevices?.filter(device => device.name === result?.gpu) || [];

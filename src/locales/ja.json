@@ -1,4 +1,8 @@
 {
+  "Requires a compatible Windows GPU and DirectX 12 driver.": "対応する Windows GPU と DirectX 12 ドライバーが必要です。",
+  "Runtime downloads require HTTPS.": "ランタイムのダウンロードには HTTPS が必要です。",
+  "Runtime download checksum mismatch.": "ダウンロードのチェックサムが一致しません。",
+  "Python setup tool archive is missing its executable.": "Python セットアップツールのアーカイブに実行ファイルがありません。",
   " (estimate)": "（推定）",
   " Available VRAM = the smaller of available RAM and Metal’s recommended GPU budget.": " 利用可能なVRAMは、利用可能なRAMとMetalの推奨GPUメモリ予算の小さい方です。",
   " · Best {best} · Worst {worst} · Average density {density}": " · 最良 {best} · 最悪 {worst} · 平均密度 {density}",
@@ -465,6 +469,7 @@
   "Prioritizes model capacity over speed and memory efficiency.": "速度やメモリ効率よりモデルの容量を重視します。",
   "Promo volume": "プロモ動画の音量",
   "Promos": "プロモーション",
+  "Setup will prepare Python, the embedding runtime, and the model.": "セットアップで Python、埋め込み実行環境、モデルを準備します。",
   "Python is ready. Setup will install the embedding runtime and model.": "Pythonの準備ができました。埋め込み実行環境とモデルをインストールします。",
   "Query": "クエリ",
   "Queue sync and embed": "同期と埋め込みをキューに追加",

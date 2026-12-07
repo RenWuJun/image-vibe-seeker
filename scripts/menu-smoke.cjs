@@ -39,9 +39,10 @@ app.on('web-contents-created',(_,web)=>{web.setBackgroundThrottling(false);web.o
   app.focus({steal:true});BrowserWindow.fromWebContents(web).focus();web.focus();await pause(150);await js("document.getElementById('wf-text').value='menu clipboard fixture';document.getElementById('wf-text').focus()");
   web.sendInputEvent({type:'keyDown',keyCode:'A',modifiers:['meta']});web.sendInputEvent({type:'keyUp',keyCode:'A',modifiers:['meta']});await pause(100);
   assert.equal(await js("document.getElementById('wf-text').selectionStart"),0);assert.equal(await js("document.getElementById('wf-text').selectionEnd"),'menu clipboard fixture'.length);
-  await invoke('help-updates');await js('window.workspaceNavigation.whenIdle()');assert.equal(updateChecks,1);assert.equal(await js("document.querySelector('#workflows').dataset.page"),'About');
+  const checksBeforeMenu=updateChecks;
+  await invoke('help-updates');await js('window.workspaceNavigation.whenIdle()');assert.equal(updateChecks,checksBeforeMenu+1,'The menu starts one check in addition to any startup check');assert.equal(await js("document.querySelector('#workflows').dataset.page"),'About');
   for(const id of ['help-docs','help-github','help-issues'])await invoke(id);
-  assert.deepEqual(opened,['https://github.com/RenWuJun/ImageVibeSeeker/wiki','https://github.com/RenWuJun/ImageVibeSeeker','https://github.com/RenWuJun/ImageVibeSeeker/issues']);
+  assert.deepEqual(opened,['https://github.com/RenWuJun/image-vibe-seeker/wiki','https://github.com/RenWuJun/image-vibe-seeker','https://github.com/RenWuJun/image-vibe-seeker/issues']);
   await js("document.getElementById('app-dialog').showModal()");await menuWait(m=>!m.getMenuItemById('add-library').enabled);await js("document.getElementById('app-dialog').close()");await menuWait(m=>m.getMenuItemById('add-library').enabled);
   for(const locale of ['zh-Hans','es','ja','fr','de','ru','ko','en']){await js(`window.desktop.setLanguage(${JSON.stringify(locale)})`);const catalogue=require('../src/locales/'+locale+'.json');await menuWait(m=>m.items[1].label===catalogue.File);}
   await invoke('add-library');assert.equal(await js('window.setupNavigation.current()'),'setup');await menuWait(m=>!m.getMenuItemById('page:Home').enabled);

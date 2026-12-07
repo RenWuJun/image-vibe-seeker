@@ -5,7 +5,7 @@ License: Apache-2.0 (see LICENSE and NOTICE)
 
 Browse, score and search image libraries by text or image. Choose a library folder and a local SQLite database or PostgreSQL with pgvector. Models and embedding backends are managed inside the application. Images stay in their library folders.
 
-Embedding setup requires Python 3.11–3.14. Runtimes and model weights download separately. GPU availability depends on compatible hardware, runtime and drivers; CPU embedding is also available.
+Embedding setup prepares Python automatically. Runtimes and model weights download separately. GPU availability depends on compatible hardware, runtime and drivers; CPU embedding is also available.
 
 Homepage and source: https://github.com/RenWuJun/ImageVibeSeeker
 Documentation: https://github.com/RenWuJun/ImageVibeSeeker/blob/main/README.md

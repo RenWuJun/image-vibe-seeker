@@ -6,6 +6,75 @@ const path = require('node:path');
 const hardware = require('../src/hardware.cjs');
 const {BackendManager} = require('../src/backend-manager.cjs');
 const {virtualenvPython} = require('../src/platform.cjs');
+const {backends, runtimeInstall} = require('../src/catalog.cjs');
+
+test('Windows DirectML lists both driver-backed vendors, including adapters outside the Electron inventory', async () => {
+  const detect = stdout => hardware.detect({platform:'win32', arch:'x64',
+    getGPUInfo:async()=>({gpuDevice:[{vendorId:0x8086}]}),
+    exec:async command => {
+      if (command !== 'powershell.exe') throw new Error('No NVIDIA driver');
+      return {stdout};
+    }});
+  const intel = {PNPDeviceID:'PCI\\VEN_8086&DEV_A',Name:'Intel Arc'};
+  const amd = {PNPDeviceID:'PCI\\VEN_1002&DEV_B',Name:'AMD Radeon'};
+  const dual = await detect(JSON.stringify([intel, amd]));
+  assert.equal(dual.vendor, 'amd');
+  assert.equal(dual.description, 'AMD Radeon');
+  assert.deepEqual(dual.directMLAdapters, {amd:'AMD Radeon',intel:'Intel Arc'});
+  const available = hw => backends('win32','x64',hw).filter(b => b.device.startsWith('dml-') && b.available);
+  assert.deepEqual(available(dual).map(b => b.vendor), ['amd','intel']);
+  assert.deepEqual(available(await detect('')), [], 'a stale Electron adapter cannot override an empty driver inventory');
+  assert.equal((await detect(JSON.stringify(intel))).vendor, 'intel');
+  for (const [platform, arch] of [['win32','arm64'],['linux','x64'],['darwin','arm64']])
+    assert.equal(backends(platform, arch, dual).some(b => b.device.startsWith('dml-')), false);
+});
+
+test('Windows setup installs the DirectML wheel environment and keeps the selected vendor for all worker actions', async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(),'ivs-directml-'));
+  t.after(()=>fs.rm(root,{recursive:true,force:true}));
+  const adapter = {vendor:'amd', directMLAdapters:{amd:'AMD Radeon',intel:'Intel Arc'}, description:'AMD Radeon'};
+  const calls = [];
+  const manager = new BackendManager(root,()=>{}, {platform:'win32', arch:'x64',
+    detectHardware:async()=>adapter,
+    preparePython:async (directory, _env, version)=>{
+      assert.equal(directory,path.join(root,'python-runtime-directml'));
+      assert.equal(version,'3.12.12');
+      return 'python312';
+    },
+    verifyRuntime:async id=>{
+      assert.equal(id,'pytorch-dml-intel');
+      return {version:'fixture',gpu:'Intel Arc'};
+    },
+    run:async (command,args,options={})=>{
+      calls.push(args);
+      if (args[1] === 'venv') {
+        assert.equal(command,'python312');
+        const python = virtualenvPython(args[2],'win32');
+        await fs.mkdir(path.dirname(python),{recursive:true}); await fs.writeFile(python,'fixture');
+      }
+      if (args[1] === 'verify') options.onEvent({version:'fixture',gpu:'Intel Arc'});
+    }});
+  await manager.init();
+  const folder = await manager.allowFolder(root);
+  await manager.setup({folder,modelId:'mobileclip2-s0',vendor:'intel',autoEmbed:true});
+  await manager.task;
+  assert.equal(manager.job.phase,'complete',manager.job.message);
+  assert.equal(manager.state.deviceIdentities['pytorch-dml-intel'],'dml-intel:Intel Arc');
+  assert.ok(calls.some(args=>args.includes('torch-directml==0.2.5.dev240914')));
+  for (const action of ['verify','prepare','embed']) {
+    const args = calls.find(args=>args[1] === action);
+    assert.equal(args[args.indexOf('--device')+1],'dml-intel');
+  }
+  const query = await manager.workerArgs('query','pytorch-dml-intel','mobileclip2-s0');
+  assert.equal(query[query.indexOf('--device')+1],'dml-intel');
+  const amd = manager.backend('pytorch-dml-amd');
+  assert.deepEqual(runtimeInstall(amd,'win32'),runtimeInstall(manager.backend('pytorch-dml-intel'),'win32'));
+  manager.verifyRuntime = async()=>{ throw new Error('Intel driver removed'); };
+  await manager.refreshHardware();
+  assert.equal(manager.state.activeBackend,null);
+  assert.equal(manager.state.pendingDevice,'pytorch-dml-intel');
+  assert.equal(manager.snapshot().tasks.find(item=>item.kind==='hardware-change')?.action,'select-device');
+});
 
 async function fixture(t, platform, options = {}) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(),'ivs-hardware-'));

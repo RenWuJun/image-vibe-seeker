@@ -1,5 +1,6 @@
 # Dependencies, packages and generated validation output
 node_modules/
+.source-runtime/
 dist/
 results/
 coverage/

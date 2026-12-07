@@ -17,6 +17,7 @@
     "benchmark:sqlite": "node scripts/benchmark-sqlite.cjs",
     "pack:mac": "electron-builder --mac dir --arm64 --config electron-builder.local.cjs",
     "dist:mac": "electron-builder --mac dmg --arm64 --config electron-builder.local.cjs",
+    "dist:mac:signed": "electron-builder --mac dmg --arm64 --config electron-builder.release-mac.cjs --publish never",
     "test:packaged": "node scripts/packaged-smoke.cjs",
     "pack:linux": "electron-builder --linux dir --x64 --config electron-builder.linux.cjs",
     "dist:linux": "electron-builder --linux deb AppImage tar.gz --x64 --config electron-builder.linux.cjs",

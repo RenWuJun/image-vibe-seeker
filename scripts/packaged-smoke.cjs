@@ -43,7 +43,7 @@ async function stop(){
 (async()=>{
  const root=await fs.mkdtemp(path.join(process.env.IVS_TEST_TEMP_ROOT || os.tmpdir(),"ivs-packaged-"));
  const profile=path.join(root,"profile"), images=path.join(root,"images");
- const report=path.resolve("dist/packaged-test");await fs.mkdir(report,{recursive:true});
+ const report=path.resolve(process.env.IVS_PACKAGED_TEST_REPORT || "dist/packaged-test");await fs.mkdir(report,{recursive:true});
  await fs.mkdir(images);await fs.mkdir(profile);
  await sharp({create:{width:120,height:60,channels:3,background:"#777777"}}).png().toFile(path.join(images,"test.png"));
  const formatFixtures = ['red.jfif', 'red.jpe', 'red.bmp', 'red.tif', 'red.tiff', 'red.avif', 'red.heic', 'red.heif', 'animated.avif', 'primary.heic'];
@@ -154,7 +154,7 @@ async function stop(){
    assert.equal(saved.language,'fr');
    if(mac) execFileSync("/usr/bin/codesign",["--verify","--deep","--strict",bundle]);
    console.log("PASS: packaged app launch, bundled translations, language switching/restart, isolated first-run setup, SQLite worker, JPEG aliases/BMP/TIFF/AVIF/HEIC previews in Chromium, scoring, persistence and restart navigation.");
-   await fs.writeFile(path.join(report,"result.json"),JSON.stringify({bundle,passed:true,sandboxDisabledForTest:process.env.IVS_TEST_DISABLE_SANDBOX === "1",checks:[mac ? "ad-hoc bundle verification" : "Linux executable launch","unpacked Python worker execution","bundled locale catalogues","live language switching","language persistence across process restart","first-run setup","SQLite worker","portable image paths","sharp thumbnail","scoring",...(!mac ? ["native Linux trash with isolated XDG data"] : []),"restart persistence","startup history"],limitations:["No real model download/inference","Not notarized","No live PostgreSQL"]},null,2));
+   await fs.writeFile(path.join(report,"result.json"),JSON.stringify({bundle,passed:true,sandboxDisabledForTest:process.env.IVS_TEST_DISABLE_SANDBOX === "1",checks:[mac ? "macOS bundle signature verification" : "Linux executable launch","unpacked Python worker execution","bundled locale catalogues","live language switching","language persistence across process restart","first-run setup","SQLite worker","portable image paths","sharp thumbnail","scoring",...(!mac ? ["native Linux trash with isolated XDG data"] : []),"restart persistence","startup history"],limitations:["No real model download/inference","Notarization assessed separately","No live PostgreSQL"]},null,2));
  }finally{
    clearTimeout(timeout);await stop();await fs.writeFile(path.join(report,"app.log"),logs);
    await fs.rm(root,{recursive:true,force:true,maxRetries:5,retryDelay:100});

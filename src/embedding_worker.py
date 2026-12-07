@@ -3,6 +3,7 @@ import hashlib
 import argparse
 import json
 import os
+import re
 from pathlib import Path
 import sqlite3
 import sys
@@ -16,10 +17,20 @@ def event(**values):
     print('IVS_EVENT ' + json.dumps(values), flush=True)
 
 
+def directml_adapter(dml, vendor):
+    # DirectML's default adapter can belong to another vendor on hybrid PCs.
+    pattern = r'\b(?:AMD|ATI|Radeon|Advanced Micro Devices)\b' if vendor == 'amd' else r'\bIntel\b'
+    for index in range(dml.device_count()):
+        name = dml.device_name(index)
+        if re.search(pattern, name, re.IGNORECASE):
+            return dml.device(index), name
+    raise RuntimeError(f'No {vendor.upper()} DirectML adapter is available. Check the Windows graphics driver.')
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('action', choices=['verify', 'prepare', 'embed', 'query'])
-    parser.add_argument('--device', required=True, choices=['cpu', 'mps', 'cuda'])
+    parser.add_argument('--device', required=True, choices=['cpu', 'mps', 'cuda', 'dml-amd', 'dml-intel'])
     parser.add_argument('--model')
     parser.add_argument('--pretrained')
     parser.add_argument('--cache')
@@ -35,6 +46,18 @@ def main():
     if args.cache:
         os.environ['HF_HOME'] = args.cache
     import torch
+    inference_context = torch.inference_mode
+    details = {}
+    if args.device.startswith('dml-'):
+        import torch_directml
+        args.device, details['gpu'] = directml_adapter(torch_directml, args.device[4:])
+        # DirectML batch normalization needs tensor version counters.
+        inference_context = torch.no_grad
+        # Use the math implementation for DirectML's FP32 attention operations.
+        torch.backends.cuda.enable_flash_sdp(False)
+        torch.backends.cuda.enable_mem_efficient_sdp(False)
+        torch.backends.cuda.enable_math_sdp(True)
+        torch.backends.mha.set_fastpath_enabled(False)
     if args.device == 'mps' and not torch.backends.mps.is_available():
         raise RuntimeError('Apple Metal is unavailable in this runtime. Select CPU and retry.')
     if args.device == 'cuda' and not torch.cuda.is_available():
@@ -44,7 +67,6 @@ def main():
         result = value @ value
         if result.cpu()[0, 0].item() != 32:
             raise RuntimeError('Device verification returned an incorrect result.')
-        details = {}
         if args.device == 'cuda':
             # Actually launch a CUDA kernel: detection alone does not prove architecture support.
             value = torch.ones((32, 32), device='cuda')
@@ -73,13 +95,13 @@ def main():
         args.model, pretrained=weights, cache_dir=args.cache)
     model = model.to(args.device).eval()
     # Verify a real image forward pass before marking a model as ready.
-    with torch.inference_mode():
+    with inference_context():
         model.encode_image(preprocess(Image.new('RGB', (224, 224))).unsqueeze(0).to(args.device))
     if args.action == 'prepare':
         event(phase='model', message='Model ready')
         return
     if args.action == 'query':
-        with torch.inference_mode():
+        with inference_context():
             if args.image:
                 with open_image(args.image) as image:
                     tensor = preprocess(image.convert('RGB')).unsqueeze(0).to(args.device)
@@ -143,7 +165,7 @@ def main():
                     print(f'{file.name}: {error}', file=sys.stderr, flush=True)
             if tensors:
                 try:
-                    with torch.inference_mode():
+                    with inference_context():
                         embedding = model.encode_image(torch.stack(tensors).to(args.device))
                         embedding /= embedding.norm(dim=-1, keepdim=True)
                         vectors = embedding.float().cpu().numpy()

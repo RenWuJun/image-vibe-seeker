@@ -18,51 +18,54 @@
   // Curated once for both players. Each library's last four arrivals make its
   // final collage: indices 18/19 across the top, 16/17 across the bottom.
   const artMix = [
-    "sun-room",
+    "sun-room.jpg",
     "🖌️",
-    "forest",
+    "forest.jpg",
     "🎭",
     "🏺",
-    "dunes",
-    "lake",
+    "dunes.jpg",
+    "lake.png",
     "🧵",
-    "arches",
+    "arches.jpeg",
     "🎬",
     "🩰",
-    "garden",
-    "orbit",
+    "garden.png",
+    "orbit.png",
     "🧶",
-    "waterfall",
+    "waterfall.png",
     "🖼️",
-    "city-night",
+    "city-night.png",
     "📷",
-    "coast",
+    "coast.jpg",
     "🎨",
-    "ridge",
+    "ridge.jpeg",
     "🎹",
-    "harbor",
-    "terrace",
+    "harbor.png",
+    "terrace.jpeg",
     "✏️",
-    "canyon",
-    "snowfield",
+    "canyon.png",
+    "snowfield.png",
     "🪡",
-    "lighthouse",
-    "courtyard",
+    "lighthouse.png",
+    "courtyard.png",
     "🪄",
-    "orchard",
-    "observatory",
+    "orchard.png",
+    "observatory.png",
     "🖍️",
-    "blue-hour",
-    "bridge",
+    "blue-hour.jpeg",
+    "bridge.png",
     "🎼",
-    "desert-road",
-    "greenhouse",
-    "waves",
-  ].map((value) =>
-    /^[a-z-]+$/.test(value)
-      ? { name: value + ".svg", art: value }
-      : { name: value, emoji: value },
-  );
+    "desert-road.png",
+    "greenhouse.png",
+    "waves.png",
+  ].map((entry) => {
+    // The filename belongs to the fictional library. The player draws its preview
+    // from a bundled illustration or a native emoji.
+    const extension = entry.lastIndexOf(".");
+    return extension < 0
+      ? { name: entry + ".png", emoji: entry }
+      : { name: entry, art: entry.slice(0, extension) };
+  });
   const themes = [
     { name: "Art" },
     {
@@ -399,7 +402,7 @@
           image.className = "promo-emoji";
           image.textContent = sample.emoji;
           image.setAttribute("role", "img");
-          image.setAttribute("aria-label", sample.emoji);
+          image.setAttribute("aria-label", sample.name);
         } else {
           image.src = "promo-art/" + sample.art + ".svg";
           image.alt = sample.name;
@@ -424,7 +427,7 @@
         const images = Array.from({ length: 20 }, (_, j) => {
           const cell = template.cloneNode(true);
           const sample = emoji
-            ? { emoji: emoji[j], name: emoji[j] }
+            ? { emoji: emoji[j], name: emoji[j] + ".png" }
             : artMix[j];
           const image = sampleImage(sample);
           cell.append(image);
@@ -566,19 +569,6 @@
         ? `rotateX(${5 + Math.sin(time * 0.62) * 2.4}deg) rotateY(${-7 + Math.cos(time * 0.47) * 3}deg) rotateZ(${-1 + Math.sin(time * 0.39) * 0.8}deg)`
         : "none";
       const slide = ease((time - slideStart) / (slideEnd - slideStart));
-      function sampleImage(sample) {
-        const image = doc.createElement(sample.emoji ? "span" : "img");
-        if (sample.emoji) {
-          image.className = "promo-emoji";
-          image.textContent = sample.emoji;
-          image.setAttribute("role", "img");
-          image.setAttribute("aria-label", sample.emoji);
-        } else {
-          image.src = "promo-art/" + sample.art + ".svg";
-          image.alt = sample.name;
-        }
-        return image;
-      }
       const gallery = doc.getElementById("promo-libraries");
       // The outgoing library scene and incoming grid travel together. There is
       // no camera zoom or image-to-image morph; clipping happens at the film edge.

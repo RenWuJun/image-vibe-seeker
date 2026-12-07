@@ -15,6 +15,9 @@ module.exports = {
     oneClick: false,
     perMachine: false,
     allowToChangeInstallationDirectory: true,
+    include: "build/windows/installer.nsh",
+    installerLanguages: ["en_US", "zh_CN", "es_ES", "ja_JP", "fr_FR", "de_DE", "ru_RU", "ko_KR"],
+    uninstallDisplayName: "${productName}",
     deleteAppDataOnUninstall: false
   },
   artifactName: "Image-Vibe-Seeker-${version}-${arch}-windows-unsigned.${ext}"

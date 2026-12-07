@@ -58,6 +58,18 @@ app.on("web-contents-created", (_, web) => {
         "new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))).then(()=>undefined)",
       );
     };
+    const checkFilenames = async () => {
+      const filenames = await js(`[...document.getElementById('promos-frame').contentDocument.querySelectorAll('#promo-grid .workflow-card')].map(card => {
+        const image = card.querySelector('.workflow-preview > :first-child');
+        return [card.querySelector('.image-filename').textContent, image.alt || image.getAttribute('aria-label')];
+      })`);
+      assert.equal(filenames.length, 40);
+      for (const [name, accessibleName] of filenames) {
+        assert.match(name, /\.(?:png|jpe?g)$/);
+        assert.equal(accessibleName, name);
+      }
+      assert.ok(filenames.some(([name]) => name === "🖌️.png"));
+    };
     try {
       await wait(
         "window.setupNavigation?.current()==='welcome' && !document.getElementById('welcome-next').disabled",
@@ -101,6 +113,7 @@ app.on("web-contents-created", (_, web) => {
       await wait(
         "document.querySelector('#setup-promo-player .promos-page')?.dataset.ready==='true'",
       );
+      await checkFilenames();
       const setupOrders = await js(
         "[...document.getElementById('promos-frame').contentDocument.querySelectorAll('.promo-stream')].map(c=>[...c.querySelectorAll('img, .promo-emoji')].map(i=>i.src || i.textContent))",
       );
@@ -153,6 +166,7 @@ app.on("web-contents-created", (_, web) => {
         ),
         24,
       );
+      await checkFilenames();
       const artItems = await js(
         "[...document.getElementById('promos-frame').contentDocument.querySelectorAll('#promo-grid .workflow-preview > *')].map(i=>i.src || i.textContent)",
       );

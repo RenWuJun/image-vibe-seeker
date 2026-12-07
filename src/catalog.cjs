@@ -1,6 +1,10 @@
 const imageDependencies = ['Pillow>=11.3.0', 'pillow-heif==1.8.1'];
 const imageCodecRevision = 1;
 const dependencies = ['torch', 'torchvision', 'open_clip_torch', 'timm', 'transformers', 'huggingface-hub', 'sentencepiece', 'protobuf', ...imageDependencies, 'numpy'];
+// Microsoft's Windows wheel depends on torch 2.4.1 and torchvision 0.19.1.
+// Resolve them together so installing the model libraries cannot upgrade Torch.
+const directMLDependencies = ['torch-directml==0.2.5.dev240914', 'open_clip_torch==3.3.0',
+  'timm==1.0.22', 'transformers==4.52.4', 'sentencepiece', 'protobuf', ...imageDependencies, 'numpy<2'];
 const models = [
   { id: 'mobileclip2-s0', name: 'MobileCLIP 2 S0', model: 'MobileCLIP2-S0', pretrained: 'dfndr2b', dimension: 512, description: 'Smallest option. A starting point for quick indexing.' },
   { id: 'siglip2-so400m', name: 'SigLIP 2 SO400M', model: 'ViT-SO400M-16-SigLIP2-384', pretrained: 'webli', dimension: 1152, description: 'Multilingual model with higher-resolution image input.' },
@@ -22,7 +26,6 @@ const guidance = {
 // retrieval accuracy. Equal bands deliberately avoid implying precise rankings.
 // Accuracy is informed by the published zero-shot evaluations/model cards; speed
 // is an estimate from model architecture/input size and the guidance above.
-// See MODEL_RATINGS.md for sources and interpretation.
 const ratings = {
   'mobileclip2-s0': {speed:4, accuracy:2},
   'siglip2-so400m': {speed:2, accuracy:4},
@@ -39,7 +42,16 @@ function backends(platform, arch, hardware) {
     { id: 'pytorch-mps', name: 'PyTorch · Apple Metal', device: 'mps', vendor: 'apple', available: mac, reason: mac ? '' : 'Requires an Apple silicon Mac.' },
     { id: 'pytorch-cpu', name: 'PyTorch · CPU', device: 'cpu', vendor: 'cpu', available: cpu, reason: cpu ? '' : 'A compatible Python/PyTorch wheel configuration is not configured for this OS and architecture yet.' },
     { id: 'pytorch-cuda', name: 'PyTorch · NVIDIA CUDA', device: 'cuda', vendor: 'nvidia', available: cuda, reason: cuda ? '' : 'Requires an NVIDIA GPU on 64-bit Windows or Linux.' },
-    { id: 'pytorch-amd', name: 'PyTorch · AMD', device: 'rocm', vendor: 'amd', available: false, reason: 'AMD runtime installation is not configured yet. Use CPU where available.' }
+    ...(platform === 'win32' && arch === 'x64'
+      ? ['amd', 'intel'].map(vendor => {
+          const available = !hardware || Boolean(hardware.directMLAdapters?.[vendor]);
+          const label = vendor === 'amd' ? 'AMD' : 'Intel';
+          return { id: 'pytorch-dml-' + vendor, name: 'PyTorch · DirectML · ' + label,
+            device: 'dml-' + vendor, vendor, available, label: label + ' GPU · DirectML',
+            dependencies: directMLDependencies,
+            reason: available ? '' : 'Requires a compatible Windows GPU and DirectX 12 driver.' };
+        })
+      : [{ id: 'pytorch-amd', name: 'PyTorch · AMD', device: 'rocm', vendor: 'amd', available: false, reason: 'AMD runtime installation is not configured yet. Use CPU where available.' }])
   ];
 }
 function detectedVendor(displays, platform, arch) {
@@ -50,6 +62,7 @@ function detectedVendor(displays, platform, arch) {
   return 'cpu';
 }
 function runtimeInstall(backend, platform = process.platform) {
+  if (platform === 'win32' && backend.device.startsWith('dml-')) return [directMLDependencies];
   if (backend.device === 'cuda' || (backend.device === 'cpu' && ['linux', 'win32'].includes(platform))) return [
     ['torch==2.14.1', 'torchvision==0.29.1', '--index-url', backend.device === 'cuda' ? 'https://download.pytorch.org/whl/cu130' : 'https://download.pytorch.org/whl/cpu'],
     dependencies.filter(name => !['torch', 'torchvision'].includes(name)),
